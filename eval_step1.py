@@ -38,15 +38,15 @@ def parse_args() -> argparse.Namespace:
 BASELINE_FILE = Path("evals/step1_snapshot.json")
 
 
-def check_baseline() -> None:
-    """对比当前快照指纹与基线：不一致说明考卷被换，历史分数不可直接比。"""
+def check_baseline() -> str:
+    """对比当前快照指纹与基线：不一致说明考卷被换，历史分数不可直接比。返回当前指纹。"""
     from evalkit.agent import snapshot_fingerprint
     fp, meta = snapshot_fingerprint()
     if not BASELINE_FILE.exists():
         BASELINE_FILE.write_text(json.dumps(
             {"fingerprint": fp, **meta}, ensure_ascii=False, indent=2), encoding="utf-8")
         print(f"首次运行，已建立快照基线指纹 {fp}（{meta.get('nav_end_date')}，{meta.get('fund_count')} 只）")
-        return
+        return fp
     recorded = json.loads(BASELINE_FILE.read_text(encoding="utf-8"))
     if recorded["fingerprint"] != fp:
         print(f"⚠️  数据快照已变化（考卷被换了）：基线 {recorded['fingerprint']} "
@@ -54,6 +54,7 @@ def check_baseline() -> None:
         print("    历史 run 的分数与新数据不可直接对比；确认新数据是有意重建后，用 --update-baseline 重建基线")
     else:
         print(f"快照指纹一致：{fp}")
+    return fp
 
 
 def check_data_health(cases) -> None:
@@ -88,10 +89,10 @@ def main() -> None:
         check_data_health(cases)
         return
 
-    check_baseline()
+    snapshot_fp = check_baseline()
     if args.update_baseline:
         BASELINE_FILE.unlink(missing_ok=True)
-        check_baseline()
+        snapshot_fp = check_baseline()
         print("基线已更新")
 
     is_ollama = "localhost" in args.base_url or "127.0.0.1" in args.base_url
@@ -112,10 +113,14 @@ def main() -> None:
                             args.model, base_url=args.base_url, api_key=api_key)
             grade = grade_case(case, run, truth)
             box["run"], box["grade"] = run, grade
-            # 判分结果挂到当前 trace 上（Langfuse 未启用时是空操作）
+            # 判分结果挂到当前 trace 上；判错的 case 标 ERROR，UI 里可按 Status 过滤失败样例
             from evalkit import observability
             observability.score_current_trace(
                 "correct", 1.0 if grade["correct"] else 0.0, comment=grade["note"])
+            if run.error:
+                observability.mark_current_span("ERROR", f"运行报错: {run.error}")
+            elif not grade["correct"]:
+                observability.mark_current_span("ERROR", grade["note"][:200])
             return grade["correct"]
 
         from evalkit import observability
@@ -126,6 +131,12 @@ def main() -> None:
                 "tool_calls": box["run"].tool_calls,
                 "note": box["grade"]["note"],
             } if box else None,
+            ctx={
+                "model": args.model,
+                "environment": "local-eval",
+                "prompt_name": "step1_fund_agent_system_v1",
+                "trace_metadata": {"snapshot_fp": snapshot_fp, "cases_file": args.cases},
+            },
         )
         run, grade = box["run"], box["grade"]
 

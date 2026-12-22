@@ -87,12 +87,16 @@ async def observe_case(case, run_id: str, fn, output_getter=lambda: None):
 
 
 def _observed_agent_fn():
-    """@observe 装饰的同步包装：一次 Agent 用例 = 一个 trace（Step 1 及以后）。"""
+    """@observe 装饰的同步包装：一次 Agent 用例 = 一个 trace（Step 1 及以后）。
+
+    按企业级埋点标准喂满 Traces 列表的过滤维度：
+    trace tags / trace name / environment / session_id / user_id / metadata / prompt。
+    """
     if _state["observed_agent"] is None:
         from langfuse import observe
 
         @observe(capture_input=False, capture_output=False)
-        def _run(case, run_id: str, fn, output_getter):
+        def _run(case, run_id: str, fn, output_getter, ctx):
             from langfuse import propagate_attributes
 
             client = _client()
@@ -101,9 +105,18 @@ def _observed_agent_fn():
                 input={"input": case.input, "expected_args": case.expected_args},
                 metadata={"run_id": run_id, "tag": case.tag, "grader": case.grader},
             )
+            tags = list(dict.fromkeys(
+                [run_id, case.tag, case.grader, ctx.get("model", ""), "step1"]))
             try:
-                # tags 是 UI 里的一等过滤维度（按 run_id / 题型过滤），SDK v5 走 propagate_attributes
-                with propagate_attributes(tags=[run_id, case.tag]):
+                with propagate_attributes(
+                    tags=tags,
+                    trace_name=f"{case.id}｜{case.tag}",
+                    environment=ctx.get("environment", "eval"),
+                    session_id=run_id,          # 一次评测 run = 一个 session，可按 run 聚合看
+                    user_id=ctx.get("model"),   # 被测模型当 user，回答“这个 trace 是谁产的”
+                    prompt=({"name": ctx["prompt_name"]} if ctx.get("prompt_name") else None),
+                    metadata={"run_id": run_id, **ctx.get("trace_metadata", {})},
+                ):
                     result = fn()
                 output = output_getter()
                 if output is not None:
@@ -116,11 +129,21 @@ def _observed_agent_fn():
     return _state["observed_agent"]
 
 
-def observe_agent_case(case, run_id: str, fn, output_getter=lambda: None):
-    """同步版：包一次 Agent 用例（可能含多轮工具调用）为一个 trace；未启用时直接执行。"""
+def observe_agent_case(case, run_id: str, fn, output_getter=lambda: None, *, ctx=None):
+    """同步版：包一次 Agent 用例（可能含多轮工具调用）为一个 trace；未启用时直接执行。
+
+    ctx: {model, environment, prompt_name, trace_metadata}，填充 trace 级过滤维度。
+    """
     if not enabled():
         return fn()
-    return _observed_agent_fn()(case, run_id, fn, output_getter)
+    return _observed_agent_fn()(case, run_id, fn, output_getter, ctx or {})
+
+
+def mark_current_span(level: str | None = None, status_message: str = "") -> None:
+    """给当前 trace 的根 span 标状态（如判分失败标 ERROR），未启用时为空操作。"""
+    if not enabled():
+        return
+    _client().update_current_span(level=level, status_message=status_message)
 
 
 def score_current_trace(name: str, value: float, comment: str = "") -> None:

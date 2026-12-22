@@ -87,10 +87,39 @@ def run_agent(
                 {"role": "user", "content": input_text}]
     run = AgentRun(final_text="")
 
+    def chat(round_no: int):
+        """一次模型调用；Langfuse 启用时挂为 generation（Type/Model/Usage/Prompt 过滤器）。"""
+        from evalkit import observability
+        if not observability.enabled():
+            return client.chat.completions.create(model=model, messages=messages, tools=tools)
+        lf = observability._client()
+        with lf.start_as_current_observation(
+            as_type="generation", name=f"llm 第{round_no}轮", model=model,
+            model_parameters={"temperature": "1"},
+            metadata={"round": round_no},
+            input={"messages": [dict(m) for m in messages]},
+        ) as gen:
+            resp = client.chat.completions.create(model=model, messages=messages, tools=tools)
+            msg = resp.choices[0].message
+            gen.update(
+                output={
+                    "content": msg.content,
+                    "tool_calls": [
+                        {"name": c.function.name, "arguments": c.function.arguments}
+                        for c in (msg.tool_calls or [])
+                    ],
+                },
+                usage_details={
+                    "input": resp.usage.prompt_tokens,
+                    "output": resp.usage.completion_tokens,
+                    "total": resp.usage.total_tokens,
+                },
+            )
+            return resp
+
     try:
-        for _ in range(MAX_TOOL_ROUNDS):
-            resp = client.chat.completions.create(
-                model=model, messages=messages, tools=tools)
+        for round_no in range(1, MAX_TOOL_ROUNDS + 1):
+            resp = chat(round_no)
             msg = resp.choices[0].message
             run.prompt_tokens += resp.usage.prompt_tokens
             run.completion_tokens += resp.usage.completion_tokens

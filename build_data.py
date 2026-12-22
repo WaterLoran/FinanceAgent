@@ -17,6 +17,7 @@
 """
 
 import time
+from datetime import datetime
 from pathlib import Path
 
 import akshare as ak
@@ -81,12 +82,14 @@ def fetch_scale_yi(code: str) -> float:
 def main() -> None:
     DATA_DIR.mkdir(exist_ok=True)
     rows = []
+    nav_dates = []
     for fund_type in FUND_TYPES:
         funds = pick_funds(fund_type)
         print(f"[{fund_type}] 取样 {len(funds)} 只")
         for code, name in funds:
             try:
                 nav = fetch_nav(code)
+                nav_dates.append(nav["净值日期"].max().strftime("%Y-%m-%d"))
                 return_1y, max_drawdown = compute_metrics(nav)
                 scale_yi = fetch_scale_yi(code)
             except Exception as e:  # 接口抽风就跳过这只，不中断整批
@@ -106,8 +109,24 @@ def main() -> None:
     df = pd.DataFrame(rows)
     con = duckdb.connect(DB_PATH)
     con.execute("CREATE OR REPLACE TABLE fund_wide AS SELECT * FROM df")
+
+    # 记录快照元信息，方便事后确认数据口径（尤其 fund_wide 本身不带日期字段）
+    nav_end = max(nav_dates)
+    con.execute("""CREATE OR REPLACE TABLE snapshot_meta (
+        built_at VARCHAR, nav_end_date VARCHAR, fund_count BIGINT,
+        metric_window VARCHAR, nav_caliber VARCHAR, scale_as_of VARCHAR, source VARCHAR
+    )""")
+    con.execute("INSERT INTO snapshot_meta VALUES (?, ?, ?, ?, ?, ?, ?)", [
+        datetime.now().isoformat(timespec="seconds"),
+        nav_end,
+        len(df),
+        "近一年（nav_end_date 往前 365 天）",
+        "累计净值（含分红再投资）",
+        "构建当日接口返回的最新规模，无单独截止日期",
+        "akshare: fund_open_fund_rank_em / fund_open_fund_info_em / fund_individual_basic_info_xq",
+    ])
     con.close()
-    print(f"\n共 {len(df)} 只基金 -> {DB_PATH} 表 fund_wide")
+    print(f"\n共 {len(df)} 只基金 -> {DB_PATH} 表 fund_wide（净值截至 {nav_end}）")
 
 
 if __name__ == "__main__":

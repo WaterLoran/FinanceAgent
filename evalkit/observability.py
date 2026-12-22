@@ -93,6 +93,8 @@ def _observed_agent_fn():
 
         @observe(capture_input=False, capture_output=False)
         def _run(case, run_id: str, fn, output_getter):
+            from langfuse import propagate_attributes
+
             client = _client()
             client.update_current_span(
                 name=f"{case.id}｜{case.tag}",
@@ -100,7 +102,9 @@ def _observed_agent_fn():
                 metadata={"run_id": run_id, "tag": case.tag, "grader": case.grader},
             )
             try:
-                result = fn()
+                # tags 是 UI 里的一等过滤维度（按 run_id / 题型过滤），SDK v5 走 propagate_attributes
+                with propagate_attributes(tags=[run_id, case.tag]):
+                    result = fn()
                 output = output_getter()
                 if output is not None:
                     client.update_current_span(output=output)

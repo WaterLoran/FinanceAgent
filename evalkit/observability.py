@@ -114,7 +114,7 @@ def _observed_agent_fn():
                     environment=ctx.get("environment", "eval"),
                     session_id=run_id,          # 一次评测 run = 一个 session，可按 run 聚合看
                     user_id=ctx.get("model"),   # 被测模型当 user，回答“这个 trace 是谁产的”
-                    prompt=({"name": ctx["prompt_name"]} if ctx.get("prompt_name") else None),
+                    prompt=ctx.get("prompt_client"),  # 已注册的 Prompt 才能关联出 Prompt Name/Version
                     metadata={"run_id": run_id, **ctx.get("trace_metadata", {})},
                 ):
                     result = fn()
@@ -139,11 +139,58 @@ def observe_agent_case(case, run_id: str, fn, output_getter=lambda: None, *, ctx
     return _observed_agent_fn()(case, run_id, fn, output_getter, ctx or {})
 
 
+def observe_tool_call(name: str, arguments: dict, fn):
+    """在 Agent trace 内把一次工具调用记录为 tool 类型的子 span。
+
+    埋点故障只打印不抛出，绝不影响评测本身；fn 的异常原样向上抛。
+    """
+    if not enabled():
+        return fn()
+    try:
+        cm = _client().start_as_current_observation(
+            as_type="tool", name=f"tool:{name}", input=arguments)
+        span = cm.__enter__()
+    except Exception as e:
+        print(f"langfuse tool span 创建失败（不影响评测）：{e}")
+        return fn()
+    error: Exception | None = None
+    result = None
+    try:
+        result = fn()
+    except Exception as e:  # fn 自身的异常：记下后原样上抛
+        error = e
+    try:
+        if error is None:
+            span.update(output=result)
+        else:
+            span.update(level="ERROR", status_message=str(error)[:200])
+        cm.__exit__(type(error) if error else None, error, None)
+    except Exception as e:
+        print(f"langfuse tool span 关闭失败（不影响评测）：{e}")
+    if error is not None:
+        raise error
+    return result
+
+
 def mark_current_span(level: str | None = None, status_message: str = "") -> None:
     """给当前 trace 的根 span 标状态（如判分失败标 ERROR），未启用时为空操作。"""
     if not enabled():
         return
     _client().update_current_span(level=level, status_message=status_message)
+
+
+def get_or_create_prompt(name: str, prompt_text: str):
+    """在 Langfuse Prompt Management 里取或建 Prompt，让 generation 能关联 Prompt Name/Version。
+
+    未启用时返回 None；Prompt 进管理后还带版本追踪，改 system prompt 即新版本。
+    """
+    if not enabled():
+        return None
+    client = _client()
+    try:
+        return client.get_prompt(name)
+    except Exception:
+        return client.create_prompt(name=name, prompt=prompt_text, labels=["production"])
 
 
 def score_current_trace(name: str, value: float, comment: str = "") -> None:

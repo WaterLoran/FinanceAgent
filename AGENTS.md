@@ -8,6 +8,27 @@
 - 评测框架在 `evalkit/`，入口脚本是薄组装层；新增评测步骤优先扩 `evalkit/` 而不是重写入口
 - `results/` 已在 .gitignore 中（含缓存与运行明细），`evals/`、`prompts/`、`reports/` 进 Git
 
+## Step 间继承约定
+
+### 现状盘点（事实）
+- Step 0 执行器 `evalkit/runner.py` 已具备四项能力：Langfuse 埋点（每题一个 trace，score 写入）、ResponseCache 磁盘缓存、断点续跑、历史 run 进 DuckDB 供 report.py 跨 run 对比。
+- Step 1 执行器 `evalkit/agent.py`：Langfuse 已接（trace=一题，内含 generation span/每轮模型调用 + tool span/每次工具调用，score 照旧写 `correct`，判错题标 ERROR）；AgentResponseCache 与断点续跑已接（`--run-id`，缓存 key 含 tools/schema 防脏命中）；**DuckDB 历史对比未接**，是待补的欠债。
+- 两套执行器并存：单轮问答用 runner.py，Agent（Function Calling 循环）用 agent.py；新增步骤优先扩展而不是重写。
+
+### 继承原则
+- 能力下沉框架层，Step 特性留在配置层：框架层只负责「怎么跑、怎么记」（执行循环、落盘、缓存、续跑、可观测性），业务层负责「怎么算对」（grader）。抽一个 `Grader` 协议（约定 `(case, run) -> grade` 签名），step1 的三指标判分（filter/args/clarify）是 step1 专属 grader 实现，不得硬编码进框架。
+- `evalkit/agent.py` 里的 `ground_truth_codes`、对 `tools_fund` 的引用属于 Step 1 特有，后续要迁到 step1 自己的模块里。
+
+### 待办清单（为 Step 2 铺路，按优先级）
+1. step1 的评测结果接入 report.py 的 DuckDB 历史表，支持跨 run、跨模型（如 k2.8preview vs qwen0.5b）对比；
+2. Step 2 入口继续走「薄组装层」模式，只组装不实现。
+
+（原清单第 1 项 tool span 粒度、第 2 项缓存+续跑已于本次补齐。）
+
+### 边界提醒
+- 在 Step 2 题面明确前，只补上述「Step 1 已证明需要」的能力，不做通用 AgentRunner 的提前抽象；
+- 模型端点已通过 `eval_step1.py --model / --base-url` 参数化，Step 2 继承此模式，写新代码不得回退到硬编码 Kimi 端点。
+
 ## 本地 Langfuse（可观测性）
 - 界面：http://localhost:3000 ，管理员账户：`1696746432@qq.com` / `Admin@123`（显示名 admin；登录用邮箱；另有初始化账户 admin@financeagent.local，密码在 ~/Develop/langfuse/.env）
 - 部署目录：`~/Develop/langfuse`（docker compose，端口覆盖在 `docker-compose.override.yml`）

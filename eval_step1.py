@@ -6,6 +6,10 @@
   uv run python eval_step1.py                                # Kimi k2.8preview
   uv run python eval_step1.py --model qwen2.5:0.5b \
       --base-url http://localhost:11434/v1                   # 本地 Ollama（api_key 自动用占位值）
+  uv run python eval_step1.py --run-id <同前>                # 断点续跑：已完成题自动跳过
+  uv run python eval_step1.py --no-cache                     # 禁用响应缓存（默认开）
+
+模型响应逐轮落盘缓存（results/cache.jsonl），重跑同一评测完整复现（temperature=1 下也一致）。
 """
 
 import argparse
@@ -32,6 +36,10 @@ def parse_args() -> argparse.Namespace:
                    help="只检查评测集对当前快照的健康度（代码是否存在/阈值是否有区分度），不调模型")
     p.add_argument("--update-baseline", action="store_true",
                    help="确认当前快照为新基准后，更新指纹基线文件")
+    p.add_argument("--run-id", default=None,
+                   help="指定 run_id 可断点续跑：同名 run 文件里已完成的题自动跳过；缺省为时间戳")
+    p.add_argument("--no-cache", action="store_true",
+                   help="禁用模型响应磁盘缓存（默认启用，缓存 key 含 tools/schema，换工具集不脏命中）")
     return p.parse_args()
 
 
@@ -95,22 +103,42 @@ def main() -> None:
         snapshot_fp = check_baseline()
         print("基线已更新")
 
+    # system prompt 注册进 Langfuse Prompt Management，generation 才能挂上 Prompt Name/Version
+    from evalkit import observability
+    prompt_client = observability.get_or_create_prompt("step1_fund_agent_system_v1", SYSTEM_PROMPT)
+
     is_ollama = "localhost" in args.base_url or "127.0.0.1" in args.base_url
     api_key = "ollama" if is_ollama else os.environ["KIMI_API_KEY"]
     safe_model = args.model.replace(":", "_")  # 文件名里不用冒号
-    run_id = f"{datetime.now():%Y%m%d_%H%M%S}_{safe_model}"
+    run_id = args.run_id or f"{datetime.now():%Y%m%d_%H%M%S}_{safe_model}"
     run_path = Path("results") / EVAL_NAME / f"{run_id}.jsonl"
     run_path.parent.mkdir(parents=True, exist_ok=True)
-    print(f"模型: {args.model}  端点: {args.base_url}  用例: {len(cases)} 题")
 
-    records = []
+    # 断点续跑：run 文件里已有的题直接复用结果
+    done: dict[str, dict] = {}
+    if run_path.exists():
+        for line in run_path.read_text(encoding="utf-8").splitlines():
+            if line.strip():
+                rec = json.loads(line)
+                done[rec["case_id"]] = rec
+
+    from evalkit.agent import AgentResponseCache
+    cache = None if args.no_cache else AgentResponseCache()
+
+    print(f"模型: {args.model}  端点: {args.base_url}  用例: {len(cases)} 题"
+          f"（已完成 {len(done)}，缓存{'关' if args.no_cache else '开'}）")
+
+    records = list(done.values())
     for i, case in enumerate(cases, 1):
+        if case.id in done:
+            continue
         truth = ground_truth_codes(case.expected_args) if case.grader == "filter" else None
         box: dict = {}  # 在 trace 闭包里接收 run/grade，供 observe 的 output_getter 使用
 
         def work(case=case, truth=truth, box=box):
             run = run_agent(case.input, SYSTEM_PROMPT, TOOLS, TOOL_FUNCTIONS,
-                            args.model, base_url=args.base_url, api_key=api_key)
+                            args.model, base_url=args.base_url, api_key=api_key,
+                            cache=cache)
             grade = grade_case(case, run, truth)
             box["run"], box["grade"] = run, grade
             # 判分结果挂到当前 trace 上；判错的 case 标 ERROR，UI 里可按 Status 过滤失败样例
@@ -123,7 +151,6 @@ def main() -> None:
                 observability.mark_current_span("ERROR", grade["note"][:200])
             return grade["correct"]
 
-        from evalkit import observability
         observability.observe_agent_case(
             case, run_id, work,
             output_getter=lambda box=box: {
@@ -134,7 +161,7 @@ def main() -> None:
             ctx={
                 "model": args.model,
                 "environment": "local-eval",
-                "prompt_name": "step1_fund_agent_system_v1",
+                "prompt_client": prompt_client,
                 "trace_metadata": {"snapshot_fp": snapshot_fp, "cases_file": args.cases},
             },
         )

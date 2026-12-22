@@ -6,10 +6,12 @@
 是工具函数查错了，还是大模型参数传错了。
 """
 
+import hashlib
 import json
 import os
 import time
 from dataclasses import asdict, dataclass, field
+from pathlib import Path
 
 import duckdb
 from dotenv import load_dotenv
@@ -19,6 +21,43 @@ load_dotenv()
 
 DB_PATH = "data/funds.duckdb"
 MAX_TOOL_ROUNDS = 5
+
+
+# ---------- 响应缓存（同步版，模式复用 runner.py 的 ResponseCache） ----------
+
+class AgentResponseCache:
+    """按 (model, base_url, system_prompt, tools, messages) 哈希的磁盘缓存。
+
+    与 runner.py 的 ResponseCache 关键区别：key 必须包含 tools/schema 和完整
+    messages——换 prompt、换工具集、换对话轮次都不得脏命中旧缓存。
+    文件与 Step 0 共用 results/cache.jsonl（key 结构不同，互不干扰）。
+    """
+
+    def __init__(self, path: Path = Path("results/cache.jsonl")):
+        self.path = Path(path)
+        self._data: dict[str, dict] = {}
+        if self.path.exists():
+            for line in self.path.read_text(encoding="utf-8").splitlines():
+                if line.strip():
+                    item = json.loads(line)
+                    self._data[item["key"]] = item
+
+    @staticmethod
+    def key(model: str, base_url: str, system_prompt: str,
+            tools: list, messages: list) -> str:
+        raw = json.dumps([model, base_url, system_prompt, tools, messages],
+                         ensure_ascii=False)
+        return hashlib.sha1(raw.encode("utf-8")).hexdigest()
+
+    def get(self, key: str) -> dict | None:
+        return self._data.get(key)
+
+    def append(self, key: str, message: dict, usage: dict) -> None:
+        item = {"key": key, "message": message, **usage}
+        self._data[key] = item
+        self.path.parent.mkdir(parents=True, exist_ok=True)
+        with self.path.open("a", encoding="utf-8") as f:
+            f.write(json.dumps(item, ensure_ascii=False) + "\n")
 
 
 # ---------- 用例 ----------
@@ -73,82 +112,101 @@ def run_agent(
     model: str,
     base_url: str | None = None,
     api_key: str | None = None,
+    cache: AgentResponseCache | None = None,
 ) -> AgentRun:
     """跑一轮 Function Calling 循环（同步，评测时逐题串行）。
 
     base_url/api_key 缺省走 Kimi；传 base_url 即可切换任意 OpenAI 兼容端点
     （如本地 Ollama：http://localhost:11434/v1，api_key 随便填非空字符串）。
+    传 cache 时逐轮缓存模型响应，重跑同一评测可完整复现（temperature=1 下也一致）。
     """
     client = OpenAI(
         api_key=api_key or os.environ["KIMI_API_KEY"],
         base_url=base_url or "https://api.kimi.com/coding/v1",
     )
+    base = base_url or "https://api.kimi.com/coding/v1"
     messages = [{"role": "system", "content": system_prompt},
                 {"role": "user", "content": input_text}]
     run = AgentRun(final_text="")
 
     def chat(round_no: int):
-        """一次模型调用；Langfuse 启用时挂为 generation（Type/Model/Usage/Prompt 过滤器）。"""
+        """一次模型调用：先查缓存，miss 才请求；Langfuse 启用时挂为 generation。"""
         from evalkit import observability
+        cache_key = (AgentResponseCache.key(model, base, system_prompt, tools, messages)
+                     if cache else None)
+        hit = cache.get(cache_key) if cache_key else None
+        if hit:
+            return hit["message"], hit, True
+
         if not observability.enabled():
-            return client.chat.completions.create(model=model, messages=messages, tools=tools)
-        lf = observability._client()
-        with lf.start_as_current_observation(
-            as_type="generation", name=f"llm 第{round_no}轮", model=model,
-            model_parameters={"temperature": "1"},
-            metadata={"round": round_no},
-            input={"messages": [dict(m) for m in messages]},
-        ) as gen:
             resp = client.chat.completions.create(model=model, messages=messages, tools=tools)
-            msg = resp.choices[0].message
-            gen.update(
-                output={
-                    "content": msg.content,
-                    "tool_calls": [
-                        {"name": c.function.name, "arguments": c.function.arguments}
-                        for c in (msg.tool_calls or [])
-                    ],
-                },
-                usage_details={
-                    "input": resp.usage.prompt_tokens,
-                    "output": resp.usage.completion_tokens,
-                    "total": resp.usage.total_tokens,
-                },
-            )
-            return resp
+        else:
+            lf = observability._client()
+            with lf.start_as_current_observation(
+                as_type="generation", name=f"llm 第{round_no}轮", model=model,
+                model_parameters={"temperature": "1"},
+                metadata={"round": round_no},
+                input={"messages": [dict(m) for m in messages]},
+            ) as gen:
+                resp = client.chat.completions.create(model=model, messages=messages, tools=tools)
+                msg = resp.choices[0].message
+                gen.update(
+                    output={
+                        "content": msg.content,
+                        "tool_calls": [
+                            {"name": c.function.name, "arguments": c.function.arguments}
+                            for c in (msg.tool_calls or [])
+                        ],
+                    },
+                    usage_details={
+                        "input": resp.usage.prompt_tokens,
+                        "output": resp.usage.completion_tokens,
+                        "total": resp.usage.total_tokens,
+                    },
+                )
+        msg = resp.choices[0].message
+        msg_dict = msg.model_dump(exclude_none=True)
+        usage = {"prompt_tokens": resp.usage.prompt_tokens,
+                 "completion_tokens": resp.usage.completion_tokens,
+                 "total_tokens": resp.usage.total_tokens}
+        if cache:
+            cache.append(cache_key, msg_dict, usage)
+        return msg_dict, usage, False
 
     try:
         for round_no in range(1, MAX_TOOL_ROUNDS + 1):
-            resp = chat(round_no)
-            msg = resp.choices[0].message
-            run.prompt_tokens += resp.usage.prompt_tokens
-            run.completion_tokens += resp.usage.completion_tokens
-            messages.append(msg.model_dump(exclude_none=True))
+            msg_dict, usage, _ = chat(round_no)
+            run.prompt_tokens += usage["prompt_tokens"]
+            run.completion_tokens += usage["completion_tokens"]
+            messages.append(msg_dict)
+            tool_calls = msg_dict.get("tool_calls") or []
 
-            if not msg.tool_calls:  # 模型直接回答（总结或追问）
-                run.final_text = msg.content or ""
+            if not tool_calls:  # 模型直接回答（总结或追问）
+                run.final_text = msg_dict.get("content") or ""
                 return run
 
-            for call in msg.tool_calls:
+            for call in tool_calls:
                 try:
-                    args = json.loads(call.function.arguments)
+                    args = json.loads(call["function"]["arguments"])
                 except json.JSONDecodeError:
                     # 小模型常吐出非法 JSON：记下来当错误证据，别崩
-                    run.tool_calls.append({"name": call.function.name,
+                    run.tool_calls.append({"name": call["function"]["name"],
                                            "arguments": None,
-                                           "raw": call.function.arguments})
-                    run.error = f"工具参数不是合法 JSON: {call.function.arguments[:100]}"
+                                           "raw": call["function"]["arguments"]})
+                    run.error = f"工具参数不是合法 JSON: {call['function']['arguments'][:100]}"
                     return run
-                run.tool_calls.append({"name": call.function.name, "arguments": args})
-                func = tool_functions.get(call.function.name)
+                run.tool_calls.append({"name": call["function"]["name"], "arguments": args})
+                func = tool_functions.get(call["function"]["name"])
                 if func is None:
-                    result = {"error": f"未知工具 {call.function.name}"}
+                    result = {"error": f"未知工具 {call['function']['name']}"}
                 else:
+                    from evalkit import observability
                     try:
-                        result = func(**args)
+                        result = observability.observe_tool_call(
+                            call["function"]["name"], args, lambda: func(**args))
                     except Exception as e:
                         result = {"error": f"{type(e).__name__}: {e}"}
-                messages.append({"role": "tool", "tool_call_id": call.id,
+                messages.append({"role": "tool", "tool_call_id": call["id"],
                                  "content": json.dumps(result, ensure_ascii=False)})
         run.error = f"超过 {MAX_TOOL_ROUNDS} 轮工具调用仍未给出最终回答"
     except Exception as e:

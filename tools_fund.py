@@ -65,9 +65,9 @@ def filter_funds_sop(
     """
     conditions = []
     params = []
-    if fund_type is not None:
+    if fund_type:  # 空串/None 都视为不限类型：模型可能传 fund_type=""，不能让它把结果筛空
         conditions.append("fund_type = ?")
-        params.append(fund_type)
+        params.append(fund_type.strip())
     if max_drawdown is not None:
         conditions.append("max_drawdown_1y <= ?")
         params.append(max_drawdown)

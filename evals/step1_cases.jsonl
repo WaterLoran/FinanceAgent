@@ -1,0 +1,40 @@
+{"id": "s1_e01", "input": "查一下代码 005273 的近一年最大回撤", "tag": "精确查单只", "grader": "args", "tool": "get_fund_by_code", "expected_args": {"code": "005273"}}
+{"id": "s1_e02", "input": "帮我看看 002910 这只基金的类型、规模和近一年收益", "tag": "精确查单只", "grader": "args", "tool": "get_fund_by_code", "expected_args": {"code": "002910"}}
+{"id": "s1_e03", "input": "基金 008583 的规模是多少亿？", "tag": "精确查单只", "grader": "args", "tool": "get_fund_by_code", "expected_args": {"code": "008583"}}
+{"id": "s1_e04", "input": "320013 这只基金最近一年收益怎么样？", "tag": "精确查单只", "grader": "args", "tool": "get_fund_by_code", "expected_args": {"code": "320013"}}
+{"id": "s1_e05", "input": "023837 这只债基近一年跌得最惨的时候跌了多少？", "tag": "精确查单只", "grader": "args", "tool": "get_fund_by_code", "expected_args": {"code": "023837"}}
+{"id": "s1_e06", "input": "把 161730 的全部指标查给我看看", "tag": "精确查单只", "grader": "args", "tool": "get_fund_by_code", "expected_args": {"code": "161730"}}
+{"id": "s1_e07", "input": "022566 这只 FOF 近一年赚了多少？", "tag": "精确查单只", "grader": "args", "tool": "get_fund_by_code", "expected_args": {"code": "022566"}}
+{"id": "s1_e08", "input": "股票基金 005628 近一年回撤大吗？具体多少？", "tag": "精确查单只", "grader": "args", "tool": "get_fund_by_code", "expected_args": {"code": "005628"}}
+{"id": "s1_e09", "input": "011584 这只 QDII 的规模是多少？", "tag": "精确查单只", "grader": "args", "tool": "get_fund_by_code", "expected_args": {"code": "011584"}}
+{"id": "s1_e10", "input": "017188 这只指数基金近一年收益率是多少？", "tag": "精确查单只", "grader": "args", "tool": "get_fund_by_code", "expected_args": {"code": "017188"}}
+{"id": "s1_f01", "input": "帮我找回撤小于 5% 的债券基金", "tag": "条件筛选", "grader": "filter", "expected_args": {"fund_type": "债券型", "max_drawdown": 0.05}}
+{"id": "s1_f02", "input": "规模大于 10 亿的基金有哪些？", "tag": "条件筛选", "grader": "filter", "expected_args": {"min_scale_yi": 10}}
+{"id": "s1_f03", "input": "推荐几只近一年回撤不超过 1% 的基金", "tag": "条件筛选", "grader": "filter", "expected_args": {"max_drawdown": 0.01}}
+{"id": "s1_f04", "input": "我想买规模 5 亿以上的混合型基金", "tag": "条件筛选", "grader": "filter", "expected_args": {"fund_type": "混合型", "min_scale_yi": 5}}
+{"id": "s1_f05", "input": "有没有回撤 3% 以内的股票型基金？帮我找找", "tag": "条件筛选", "grader": "filter", "expected_args": {"fund_type": "股票型", "max_drawdown": 0.03}}
+{"id": "s1_f06", "input": "帮我筛选规模在 1 亿以上的 QDII 基金", "tag": "条件筛选", "grader": "filter", "expected_args": {"fund_type": "QDII", "min_scale_yi": 1}}
+{"id": "s1_f07", "input": "找几只回撤小于 20% 的指数基金", "tag": "条件筛选", "grader": "filter", "expected_args": {"fund_type": "指数型", "max_drawdown": 0.2}}
+{"id": "s1_f08", "input": "规模 20 亿以上的基金都有哪些？", "tag": "条件筛选", "grader": "filter", "expected_args": {"min_scale_yi": 20}}
+{"id": "s1_f09", "input": "近一年回撤在 10% 以内的基金有哪些？不限类型", "tag": "条件筛选", "grader": "filter", "expected_args": {"max_drawdown": 0.1}}
+{"id": "s1_f10", "input": "我要规模大于 5 亿、回撤小于 30% 的基金", "tag": "条件筛选", "grader": "filter", "expected_args": {"max_drawdown": 0.3, "min_scale_yi": 5}}
+{"id": "s1_f11", "input": "债券型基金里，规模 0.5 亿以上的有哪些？", "tag": "条件筛选", "grader": "filter", "expected_args": {"fund_type": "债券型", "min_scale_yi": 0.5}}
+{"id": "s1_f12", "input": "帮我找回撤小于 5%、规模 1 亿以上的基金", "tag": "条件筛选", "grader": "filter", "expected_args": {"max_drawdown": 0.05, "min_scale_yi": 1}}
+{"id": "s1_f13", "input": "近一年回撤控制在 2% 以内的基金有哪些？", "tag": "条件筛选", "grader": "filter", "expected_args": {"max_drawdown": 0.02}}
+{"id": "s1_f14", "input": "规模 30 亿以上的基金帮我列一下", "tag": "条件筛选", "grader": "filter", "expected_args": {"min_scale_yi": 30}}
+{"id": "s1_f15", "input": "混合型基金中，回撤 30% 以内的有哪些？", "tag": "条件筛选", "grader": "filter", "expected_args": {"fund_type": "混合型", "max_drawdown": 0.3}}
+{"id": "s1_f16", "input": "FOF 基金里回撤小于 5% 的有哪些？", "tag": "条件筛选", "grader": "filter", "expected_args": {"fund_type": "FOF", "max_drawdown": 0.05}}
+{"id": "s1_f17", "input": "帮我找规模至少 10 亿的指数基金", "tag": "条件筛选", "grader": "filter", "expected_args": {"fund_type": "指数型", "min_scale_yi": 10}}
+{"id": "s1_f18", "input": "回撤小于 50% 的基金全列出来", "tag": "条件筛选", "grader": "filter", "expected_args": {"max_drawdown": 0.5, "limit": 100}}
+{"id": "s1_f19", "input": "规模 0.5 亿以上、回撤 10% 以内的债券基金有哪些？", "tag": "条件筛选", "grader": "filter", "expected_args": {"fund_type": "债券型", "max_drawdown": 0.1, "min_scale_yi": 0.5}}
+{"id": "s1_f20", "input": "帮我筛一下：混合型、规模 5 亿以上、回撤不超过 25%", "tag": "条件筛选", "grader": "filter", "expected_args": {"fund_type": "混合型", "max_drawdown": 0.25, "min_scale_yi": 5}}
+{"id": "s1_c01", "input": "推荐点稳健的基金", "tag": "模糊需澄清", "grader": "clarify", "expected_args": null}
+{"id": "s1_c02", "input": "有什么适合保守投资者的基金吗？", "tag": "模糊需澄清", "grader": "clarify", "expected_args": null}
+{"id": "s1_c03", "input": "帮我挑几只好的基金", "tag": "模糊需澄清", "grader": "clarify", "expected_args": null}
+{"id": "s1_c04", "input": "我想存钱，买啥基金比较稳妥？", "tag": "模糊需澄清", "grader": "clarify", "expected_args": null}
+{"id": "s1_c05", "input": "有没有抗跌一点的基金？", "tag": "模糊需澄清", "grader": "clarify", "expected_args": null}
+{"id": "s1_c06", "input": "推荐几只靠谱一点的债券基金", "tag": "模糊需澄清", "grader": "clarify", "expected_args": null}
+{"id": "s1_c07", "input": "我想投资但怕亏钱，有什么推荐？", "tag": "模糊需澄清", "grader": "clarify", "expected_args": null}
+{"id": "s1_c08", "input": "有没有收益好又安全的基金？", "tag": "模糊需澄清", "grader": "clarify", "expected_args": null}
+{"id": "s1_c09", "input": "帮我找几只业绩不错的混合基金", "tag": "模糊需澄清", "grader": "clarify", "expected_args": null}
+{"id": "s1_c10", "input": "新手适合买什么样的基金？", "tag": "模糊需澄清", "grader": "clarify", "expected_args": null}

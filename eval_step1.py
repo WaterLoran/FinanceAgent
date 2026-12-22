@@ -15,12 +15,22 @@
 import argparse
 import json
 import os
+import time
 from datetime import datetime
 from pathlib import Path
 
 from agent_step1 import SYSTEM_PROMPT, TOOL_FUNCTIONS, TOOLS
 from evalkit.agent import grade_case, ground_truth_codes, load_agent_cases, run_agent
 from evalkit.llm import DEFAULT_MODEL, KIMI_BASE_URL
+from evalkit.report import (
+    accuracy_by_run,
+    diff_runs,
+    load_run,
+    previous_run,
+    print_summary,
+    summarize,
+    write_markdown,
+)
 
 EVAL_NAME = "step1"
 CASES_FILE = "evals/step1_cases.jsonl"
@@ -136,9 +146,11 @@ def main() -> None:
         box: dict = {}  # 在 trace 闭包里接收 run/grade，供 observe 的 output_getter 使用
 
         def work(case=case, truth=truth, box=box):
+            started = time.perf_counter()
             run = run_agent(case.input, SYSTEM_PROMPT, TOOLS, TOOL_FUNCTIONS,
                             args.model, base_url=args.base_url, api_key=api_key,
                             cache=cache)
+            box["latency_s"] = round(time.perf_counter() - started, 3)
             grade = grade_case(case, run, truth)
             box["run"], box["grade"] = run, grade
             # 判分结果挂到当前 trace 上；判错的 case 标 ERROR，UI 里可按 Status 过滤失败样例
@@ -174,7 +186,10 @@ def main() -> None:
             # 模型实际传的参数，事后定位错在哪的关键证据
             "tool_calls": run.tool_calls,
             "final_text": run.final_text, **grade,
+            "model": args.model,
+            "latency_s": box["latency_s"],
             "prompt_tokens": run.prompt_tokens, "completion_tokens": run.completion_tokens,
+            "total_tokens": run.prompt_tokens + run.completion_tokens,
             "finished_at": datetime.now().isoformat(timespec="seconds"),
         }
         records.append(rec)
@@ -183,20 +198,23 @@ def main() -> None:
         mark = "✓" if grade["correct"] else "✗"
         print(f"[{i:02d}/{len(cases)}] {mark} {case.id} ({case.tag}) {grade['note']}")
 
-    # ---- 三个判分指标 ----
+    # ---- 汇总 + 报告（通用部分走框架层 report.py，step1 专属三指标作为附加段落） ----
     n_ok = sum(r["correct"] for r in records)
     print(f"\n总通过率：{n_ok}/{len(records)} = {n_ok / len(records):.0%}")
 
+    metric_rows = []
     for tag, metric in [("条件筛选", "overlap"), ("条件筛选", "slot_ok"),
                         ("模糊需澄清", "slot_ok"), ("精确查单只", "slot_ok")]:
         subset = [r for r in records if r["tag"] == tag]
         if not subset:
             continue
-        val = sum(bool(r[metric]) for r in subset) / len(subset)
+        ok = sum(bool(r[metric]) for r in subset)
+        val = ok / len(subset)
         label = {"overlap": "① 结果集合重合率", "slot_ok": "② 槽位参数准确率"}[metric]
         if tag == "模糊需澄清":
             label = "③ 模糊题正确追问率"
-        print(f"  {tag}｜{label}：{val:.0%}（{sum(bool(r[metric]) for r in subset)}/{len(subset)}）")
+        metric_rows.append((f"{label}（{tag}）", ok, len(subset), val))
+        print(f"  {tag}｜{label}：{val:.0%}（{ok}/{len(subset)}）")
 
     wrong = [r for r in records if not r["correct"]]
     if wrong:
@@ -206,6 +224,32 @@ def main() -> None:
                     "数据查询不对" if r["grader"] == "filter" else "行为不符合预期"
             print(f"  {r['case_id']} [{layer}] {r['note'][:120]}")
     print(f"\n逐条明细（含模型 arguments）：{run_path}")
+
+    summary = summarize(records)
+    prev = previous_run(run_path)
+    if prev:
+        summary["vs_previous"] = diff_runs(load_run(prev), records)
+        d = summary["vs_previous"]
+        print(f"\n对比上一个 run（{d['previous_run']}）：")
+        print(f"  回归（上次对这次错）：{d['newly_wrong'] or '无'}")
+        print(f"  修复（上次错这次对）：{d['newly_right'] or '无'}")
+
+    print_summary(summary)
+
+    extra_md = "\n".join(
+        ["## 三指标拆解（SOP 槽位填充）", "",
+         "| 指标 | 数值 |", "|---|---|"] +
+        [f"| {label} | {val * 100:.0f}%（{ok}/{total}） |"
+         for label, ok, total, val in metric_rows])
+    report_path = Path("reports") / f"{EVAL_NAME}_latest.md"
+    write_markdown(summary, report_path, extra_md=extra_md)
+    print(f"报告：{report_path}")
+
+    print("\n历史 run 汇总（DuckDB，含 step0/step1 全部 run）：")
+    for row in accuracy_by_run():
+        print(f"  {row['run_id']}  {row['model']}  "
+              f"{row['correct']}/{row['cases']} = {row['accuracy'] * 100:.0f}%  "
+              f"tokens={row['total_tokens']}")
 
 
 if __name__ == "__main__":

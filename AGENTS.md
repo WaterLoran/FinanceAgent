@@ -12,18 +12,17 @@
 
 ### 现状盘点（事实）
 - Step 0 执行器 `evalkit/runner.py` 已具备四项能力：Langfuse 埋点（每题一个 trace，score 写入）、ResponseCache 磁盘缓存、断点续跑、历史 run 进 DuckDB 供 report.py 跨 run 对比。
-- Step 1 执行器 `evalkit/agent.py`：Langfuse 已接（trace=一题，内含 generation span/每轮模型调用 + tool span/每次工具调用，score 照旧写 `correct`，判错题标 ERROR）；AgentResponseCache 与断点续跑已接（`--run-id`，缓存 key 含 tools/schema 防脏命中）；**DuckDB 历史对比未接**，是待补的欠债。
-- 两套执行器并存：单轮问答用 runner.py，Agent（Function Calling 循环）用 agent.py；新增步骤优先扩展而不是重写。
+- Step 1 执行器 `evalkit/agent.py`：Langfuse 已接（trace=一题，内含 generation span/每轮模型调用 + tool span/每次工具调用，score 照旧写 `correct`，判错题标 ERROR）；AgentResponseCache 与断点续跑已接（`--run-id`，缓存 key 含 tools/schema 防脏命中）；run 记录含 model/latency/tokens，已接入 report.py 的 DuckDB 历史对比（`accuracy_by_run` 用 `union_by_name` 兼容 step0/step1 异构记录）。
+- 两套执行器并存：单轮问答用 runner.py，Agent（Function Calling 循环）用 agent.py；新增步骤优先扩展而不是重写。step1 与 step0 一样在跑完后写 `reports/step1_latest.md`（通用段落走 `write_markdown`，三指标作为 `extra_md` 附加段落）。
 
 ### 继承原则
 - 能力下沉框架层，Step 特性留在配置层：框架层只负责「怎么跑、怎么记」（执行循环、落盘、缓存、续跑、可观测性），业务层负责「怎么算对」（grader）。抽一个 `Grader` 协议（约定 `(case, run) -> grade` 签名），step1 的三指标判分（filter/args/clarify）是 step1 专属 grader 实现，不得硬编码进框架。
 - `evalkit/agent.py` 里的 `ground_truth_codes`、对 `tools_fund` 的引用属于 Step 1 特有，后续要迁到 step1 自己的模块里。
 
 ### 待办清单（为 Step 2 铺路，按优先级）
-1. step1 的评测结果接入 report.py 的 DuckDB 历史表，支持跨 run、跨模型（如 k2.8preview vs qwen0.5b）对比；
-2. Step 2 入口继续走「薄组装层」模式，只组装不实现。
+1. Step 2 入口继续走「薄组装层」模式，只组装不实现。
 
-（原清单第 1 项 tool span 粒度、第 2 项缓存+续跑已于本次补齐。）
+（原清单第 1 项 tool span 粒度、第 2 项缓存+续跑、第 3 项 DuckDB 历史对比与 step1 报告已于后续补齐。）
 
 ### 边界提醒
 - 在 Step 2 题面明确前，只补上述「Step 1 已证明需要」的能力，不做通用 AgentRunner 的提前抽象；
@@ -43,7 +42,7 @@
 /Users/fengjincong/Develop/LoranBlog/docs/Agent评测/FinanceAgent/
 ```
 
-- 已有博客（FinanceAgent/ 目录）：《从评测脚本到评测框架-FinanceAgent-Step0项目结构拆解.md》《Langfuse实战-本地部署与评测接入.md》《SOP槽位填充-FinanceAgent-Step1工具调用与Agent评测.md》《SOP槽位填充工具调用评测的两个badcase-失败定位方法-FinanceAgent-Step1复盘.md》《用小模型校准评测集区分度-FinanceAgent-Step1.md》《把Langfuse过滤器全部喂满-评测系统企业级埋点清单与验证方法.md》
+- 已有博客（FinanceAgent/ 目录）：《从评测脚本到评测框架-FinanceAgent-Step0项目结构拆解.md》《Langfuse实战-本地部署与评测接入.md》《SOP槽位填充-FinanceAgent-Step1工具调用与Agent评测.md》《SOP槽位填充工具调用评测的两个badcase-失败定位方法-FinanceAgent-Step1复盘.md》《用小模型校准评测集区分度-FinanceAgent-Step1.md》《把Langfuse过滤器全部喂满-评测系统企业级埋点清单与验证方法.md》《评测集造题方法论-从契约倒推用例-FinanceAgent-Step1.md》
 - 已有博客（Langfuse/ 目录，通用 Langfuse 主题放这里）：《Langfuse-Traces列表过滤器详解-每个字段的含义与使用场景.md》
 - 格式约定：参考 LoranBlog 现有文章——无需 YAML frontmatter，`# 标题` 开头，标题下放核心命题引用块；站内链接格式 `[标题](/Agent评测/xxx)`
 - 索引文件：《FinanceAgent博客索引.md》（同目录，按 Step 分节索引所有项目博客）——**新增 Step 总结博客后，同步在索引对应 Step 小节加一行**，并更新索引顶部的「路线总览」表

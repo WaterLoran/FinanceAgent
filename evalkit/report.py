@@ -43,7 +43,7 @@ def print_summary(s: dict) -> None:
         print(f"  {tag:<8} {v['correct']}/{v['total']} = {v['accuracy'] * 100:.0f}%")
 
 
-def write_markdown(s: dict, path: str | Path) -> None:
+def write_markdown(s: dict, path: str | Path, extra_md: str | None = None) -> None:
     path = Path(path)
     path.parent.mkdir(parents=True, exist_ok=True)
     lines = [
@@ -60,6 +60,8 @@ def write_markdown(s: dict, path: str | Path) -> None:
     ]
     for tag, v in s["by_tag"].items():
         lines.append(f"| {tag} | {v['correct']}/{v['total']} | {v['accuracy'] * 100:.0f}% |")
+    if extra_md:
+        lines += ["", extra_md.rstrip("\n")]
     path.write_text("\n".join(lines) + "\n", encoding="utf-8")
 
 
@@ -90,15 +92,16 @@ def accuracy_by_run(results_dir: str = "results") -> list[dict]:
     import duckdb
 
     rel = duckdb.sql(
-        f"select * from read_json_auto('{results_dir}/*/*.jsonl', format='newline_delimited')"
+        f"select * from read_json_auto('{results_dir}/*/*.jsonl', "
+        f"format='newline_delimited', union_by_name=true)"
     )
     result = duckdb.sql(
         """
-        select run_id, model,
+        select run_id, coalesce(model, '(未记录)') as model,
                count(*) as cases,
                sum(case when correct then 1 else 0 end) as correct,
                round(avg(case when correct then 1.0 else 0.0 end), 4) as accuracy,
-               sum(total_tokens) as total_tokens
+               sum(coalesce(total_tokens, 0)) as total_tokens
         from rel
         group by run_id, model
         order by run_id

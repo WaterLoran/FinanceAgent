@@ -15,7 +15,7 @@ from dotenv import load_dotenv
 
 load_dotenv()
 
-_state: dict = {"enabled": None, "client": None, "observed": None}
+_state: dict = {"enabled": None, "client": None, "observed": None, "observed_agent": None}
 
 
 def enabled() -> bool:
@@ -84,6 +84,39 @@ async def observe_case(case, run_id: str, fn, output_getter=lambda: None):
     if not enabled():
         return await fn()
     return await _observed_fn()(case, run_id, fn, output_getter)
+
+
+def _observed_agent_fn():
+    """@observe 装饰的同步包装：一次 Agent 用例 = 一个 trace（Step 1 及以后）。"""
+    if _state["observed_agent"] is None:
+        from langfuse import observe
+
+        @observe(capture_input=False, capture_output=False)
+        def _run(case, run_id: str, fn, output_getter):
+            client = _client()
+            client.update_current_span(
+                name=f"{case.id}｜{case.tag}",
+                input={"input": case.input, "expected_args": case.expected_args},
+                metadata={"run_id": run_id, "tag": case.tag, "grader": case.grader},
+            )
+            try:
+                result = fn()
+                output = output_getter()
+                if output is not None:
+                    client.update_current_span(output=output)
+                return result
+            finally:
+                client.flush()
+
+        _state["observed_agent"] = _run
+    return _state["observed_agent"]
+
+
+def observe_agent_case(case, run_id: str, fn, output_getter=lambda: None):
+    """同步版：包一次 Agent 用例（可能含多轮工具调用）为一个 trace；未启用时直接执行。"""
+    if not enabled():
+        return fn()
+    return _observed_agent_fn()(case, run_id, fn, output_getter)
 
 
 def score_current_trace(name: str, value: float, comment: str = "") -> None:

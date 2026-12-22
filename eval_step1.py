@@ -46,9 +46,29 @@ def main() -> None:
     records = []
     for i, case in enumerate(cases, 1):
         truth = ground_truth_codes(case.expected_args) if case.grader == "filter" else None
-        run = run_agent(case.input, SYSTEM_PROMPT, TOOLS, TOOL_FUNCTIONS,
-                        args.model, base_url=args.base_url, api_key=api_key)
-        grade = grade_case(case, run, truth)
+        box: dict = {}  # 在 trace 闭包里接收 run/grade，供 observe 的 output_getter 使用
+
+        def work(case=case, truth=truth, box=box):
+            run = run_agent(case.input, SYSTEM_PROMPT, TOOLS, TOOL_FUNCTIONS,
+                            args.model, base_url=args.base_url, api_key=api_key)
+            grade = grade_case(case, run, truth)
+            box["run"], box["grade"] = run, grade
+            # 判分结果挂到当前 trace 上（Langfuse 未启用时是空操作）
+            from evalkit import observability
+            observability.score_current_trace(
+                "correct", 1.0 if grade["correct"] else 0.0, comment=grade["note"])
+            return grade["correct"]
+
+        from evalkit import observability
+        observability.observe_agent_case(
+            case, run_id, work,
+            output_getter=lambda box=box: {
+                "final_text": (box["run"].final_text or "")[:500],
+                "tool_calls": box["run"].tool_calls,
+                "note": box["grade"]["note"],
+            } if box else None,
+        )
+        run, grade = box["run"], box["grade"]
 
         rec = {
             "run_id": run_id, "case_id": case.id, "input": case.input, "tag": case.tag,

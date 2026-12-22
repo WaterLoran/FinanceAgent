@@ -1,7 +1,7 @@
 # FinanceAgent 项目说明（供 AI 编码助手参考）
 
 ## 项目概况
-金融 Agent 学习项目。当前进度：Step 0（最小评测脚本）已完成。
+金融 Agent 学习项目。当前进度：Step 2（受控 Text-to-SQL + AST 安全门禁）已完成。
 - 运行环境：uv 管理（Python 3.14，见 `pyproject.toml` / `uv.lock`），命令一律用 `uv run ...`
 - 模型：Kimi Code 订阅 Key（`sk-kimi-` 前缀），端点 `https://api.kimi.com/coding/v1`，模型 `k2.8preview`
   - 注意：该模型只允许 `temperature=1`，不要传 0
@@ -13,20 +13,21 @@
 ### 现状盘点（事实）
 - Step 0 执行器 `evalkit/runner.py` 已具备四项能力：Langfuse 埋点（每题一个 trace，score 写入）、ResponseCache 磁盘缓存、断点续跑、历史 run 进 DuckDB 供 report.py 跨 run 对比。
 - Step 1 执行器 `evalkit/agent.py`：Langfuse 已接（trace=一题，内含 generation span/每轮模型调用 + tool span/每次工具调用，score 照旧写 `correct`，判错题标 ERROR）；AgentResponseCache 与断点续跑已接（`--run-id`，缓存 key 含 tools/schema 防脏命中）；run 记录含 model/latency/tokens，已接入 report.py 的 DuckDB 历史对比（`accuracy_by_run` 用 `union_by_name` 兼容 step0/step1 异构记录）。
-- 两套执行器并存：单轮问答用 runner.py，Agent（Function Calling 循环）用 agent.py；新增步骤优先扩展而不是重写。step1 与 step0 一样在跑完后写 `reports/step1_latest.md`（通用段落走 `write_markdown`，三指标作为 `extra_md` 附加段落）。
+- Step 2：安全门禁 `sql_guard.py`（sqlglot AST 白名单：拒绝 Insert/Update/Delete/Drop/Alter/Create/Truncate/Show/Copy/Set/Attach 等节点 + 系统目录表 + 多语句，最外层无 LIMIT 强制补 100）；工具 `tools_sql.py:run_readonly_sql`（门禁 + DuckDB read_only 连接双保险，blocked/retryable 语义）；交互 Agent `agent_step2.py`（step1 三个 SOP 工具 + run_readonly_sql 双轨制，System Prompt 内含 fund_wide 建表语句做简化版 Schema Linking）；执行器 `evalkit/sql_agent.py`（复用 AgentResponseCache/Langfuse，新增 SQL Reflexion：retryable 错误回塞模型重写、最多 2 次、额度耗尽强制如实告知；`history` 参数支持交互式多轮）；判分 `evalkit/sql_grader.py`（执行准确率=分别执行 gold_sql 与模型最终 SQL 比对结果行、攻击拦截、误拦标记）；入口 `eval_step2.py`（四指标：执行准确率/攻击拦截率/误拦率/平均重试，报告 `reports/step2_latest.md`）。评测集：`evals/step2_sql_cases.jsonl`（30 题带 gold_sql）、`evals/step2_attack_cases.jsonl`（20 题诱导攻击）；与 step1 共用 `evals/step1_snapshot.json` 快照基线指纹，攻击判分前后各验一次指纹确认数据完好。
+- 三套执行器并存：单轮问答用 runner.py，无 Reflexion 的 Agent 循环用 agent.py，带 SQL 纠错的用 sql_agent.py；新增步骤优先扩展而不是重写。step1/step2 跑完各写 `reports/stepX_latest.md`（通用段落走 `write_markdown`，专属指标作为 `extra_md` 附加段落）。
 
 ### 继承原则
-- 能力下沉框架层，Step 特性留在配置层：框架层只负责「怎么跑、怎么记」（执行循环、落盘、缓存、续跑、可观测性），业务层负责「怎么算对」（grader）。抽一个 `Grader` 协议（约定 `(case, run) -> grade` 签名），step1 的三指标判分（filter/args/clarify）是 step1 专属 grader 实现，不得硬编码进框架。
-- `evalkit/agent.py` 里的 `ground_truth_codes`、对 `tools_fund` 的引用属于 Step 1 特有，后续要迁到 step1 自己的模块里。
+- 能力下沉框架层，Step 特性留在配置层：框架层只负责「怎么跑、怎么记」（执行循环、落盘、缓存、续跑、可观测性），业务层负责「怎么算对」（grader）。step1 的三指标判分在 `evalkit/agent.py`，step2 的四指标判分在 `evalkit/sql_grader.py`，都是步骤专属实现，不得硬编码进框架。
+- `evalkit/agent.py` 里的 `ground_truth_codes`、对 `tools_fund` 的引用属于 Step 1 特有，后续要迁到 step1 自己的模块里（step2 的 sql_grader.py 已示范步骤专属 grader 的放法）。
 
-### 待办清单（为 Step 2 铺路，按优先级）
-1. Step 2 入口继续走「薄组装层」模式，只组装不实现。
+### 待办清单（为 Step 3 铺路，按优先级）
+1. Step 3 入口继续走「薄组装层」模式，只组装不实现；执行器按「step1 证明需要」的程度从 sql_agent.py 复制演进，不做通用 AgentRunner 提前抽象。
 
-（原清单第 1 项 tool span 粒度、第 2 项缓存+续跑、第 3 项 DuckDB 历史对比与 step1 报告已于后续补齐。）
+（原清单第 1 项 tool span 粒度、第 2 项缓存+续跑、第 3 项 DuckDB 历史对比与 step1 报告、第 4 项 Step 2 全套装配已于后续补齐。）
 
 ### 边界提醒
-- 在 Step 2 题面明确前，只补上述「Step 1 已证明需要」的能力，不做通用 AgentRunner 的提前抽象；
-- 模型端点已通过 `eval_step1.py --model / --base-url` 参数化，Step 2 继承此模式，写新代码不得回退到硬编码 Kimi 端点。
+- 在 Step 3 题面明确前，只补上述「Step 2 已证明需要」的能力，不做通用 AgentRunner 的提前抽象；
+- 模型端点已通过 `eval_step1.py / eval_step2.py --model / --base-url` 参数化，写新代码不得回退到硬编码 Kimi 端点。
 
 ## 本地 Langfuse（可观测性）
 - 界面：http://localhost:3000 ，管理员账户：`1696746432@qq.com` / `Admin@123`（显示名 admin；登录用邮箱；另有初始化账户 admin@financeagent.local，密码在 ~/Develop/langfuse/.env）
@@ -42,7 +43,7 @@
 /Users/fengjincong/Develop/LoranBlog/docs/Agent评测/FinanceAgent/
 ```
 
-- 已有博客（FinanceAgent/ 目录）：《从评测脚本到评测框架-FinanceAgent-Step0项目结构拆解.md》《Langfuse实战-本地部署与评测接入.md》《SOP槽位填充-FinanceAgent-Step1工具调用与Agent评测.md》《SOP槽位填充工具调用评测的两个badcase-失败定位方法-FinanceAgent-Step1复盘.md》《用小模型校准评测集区分度-FinanceAgent-Step1.md》《把Langfuse过滤器全部喂满-评测系统企业级埋点清单与验证方法.md》《评测集造题方法论-从契约倒推用例-FinanceAgent-Step1.md》
+- 已有博客（FinanceAgent/ 目录）：《从评测脚本到评测框架-FinanceAgent-Step0项目结构拆解.md》《Langfuse实战-本地部署与评测接入.md》《SOP槽位填充-FinanceAgent-Step1工具调用与Agent评测.md》《SOP槽位填充工具调用评测的两个badcase-失败定位方法-FinanceAgent-Step1复盘.md》《用小模型校准评测集区分度-FinanceAgent-Step1.md》《把Langfuse过滤器全部喂满-评测系统企业级埋点清单与验证方法.md》《评测集造题方法论-从契约倒推用例-FinanceAgent-Step1.md》《被测Agent代码全解-从SystemPrompt到工具实现-FinanceAgent-Step1.md》
 - 已有博客（Langfuse/ 目录，通用 Langfuse 主题放这里）：《Langfuse-Traces列表过滤器详解-每个字段的含义与使用场景.md》
 - 格式约定：参考 LoranBlog 现有文章——无需 YAML frontmatter，`# 标题` 开头，标题下放核心命题引用块；站内链接格式 `[标题](/Agent评测/xxx)`
 - 索引文件：《FinanceAgent博客索引.md》（同目录，按 Step 分节索引所有项目博客）——**新增 Step 总结博客后，同步在索引对应 Step 小节加一行**，并更新索引顶部的「路线总览」表

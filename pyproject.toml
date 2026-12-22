@@ -9,6 +9,7 @@ dependencies = [
     "openai>=3.74.1",
     "pydantic>=2.14.4",
     "python-dotenv>=1.2.4",
+    "sqlglot>=30.41.0",
 ]
 
 [dependency-groups]

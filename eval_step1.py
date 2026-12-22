@@ -28,15 +28,74 @@ def parse_args() -> argparse.Namespace:
     p.add_argument("--base-url", default=KIMI_BASE_URL,
                    help="OpenAI 兼容端点，默认 Kimi；本地 Ollama 用 http://localhost:11434/v1")
     p.add_argument("--cases", default=CASES_FILE, help="评测集 jsonl 路径")
+    p.add_argument("--check-data", action="store_true",
+                   help="只检查评测集对当前快照的健康度（代码是否存在/阈值是否有区分度），不调模型")
+    p.add_argument("--update-baseline", action="store_true",
+                   help="确认当前快照为新基准后，更新指纹基线文件")
     return p.parse_args()
+
+
+BASELINE_FILE = Path("evals/step1_snapshot.json")
+
+
+def check_baseline() -> None:
+    """对比当前快照指纹与基线：不一致说明考卷被换，历史分数不可直接比。"""
+    from evalkit.agent import snapshot_fingerprint
+    fp, meta = snapshot_fingerprint()
+    if not BASELINE_FILE.exists():
+        BASELINE_FILE.write_text(json.dumps(
+            {"fingerprint": fp, **meta}, ensure_ascii=False, indent=2), encoding="utf-8")
+        print(f"首次运行，已建立快照基线指纹 {fp}（{meta.get('nav_end_date')}，{meta.get('fund_count')} 只）")
+        return
+    recorded = json.loads(BASELINE_FILE.read_text(encoding="utf-8"))
+    if recorded["fingerprint"] != fp:
+        print(f"⚠️  数据快照已变化（考卷被换了）：基线 {recorded['fingerprint']} "
+              f"({recorded.get('nav_end_date')}) → 当前 {fp} ({meta.get('nav_end_date')})")
+        print("    历史 run 的分数与新数据不可直接对比；确认新数据是有意重建后，用 --update-baseline 重建基线")
+    else:
+        print(f"快照指纹一致：{fp}")
+
+
+def check_data_health(cases) -> None:
+    """逐题体检：精确查询的代码还在不在、筛选题在当前数据下有没有区分度。"""
+    from evalkit.agent import ground_truth_codes
+    from tools_fund import get_fund_by_code
+    problems = 0
+    for case in cases:
+        if case.grader == "args":
+            code = (case.expected_args or {}).get("code")
+            if "error" in get_fund_by_code(code):
+                print(f"  ✗ {case.id}: 代码 {code} 已不在快照里，精确查询题失效")
+                problems += 1
+        elif case.grader == "filter":
+            n = len(ground_truth_codes(case.expected_args or {}))
+            flag = ""
+            if n == 0:
+                flag = "  ← 标准答案为空集（f05 为刻意设计；其余需人工确认是否退化）"
+                problems += 1
+            elif n >= 40:
+                flag = "  ← 结果接近全表，区分度可能不足"
+                problems += 1
+            print(f"  {'✓' if not flag else '?'} {case.id}: 标准答案 {n} 只{flag}")
+    print(f"\n{len(cases)} 题体检完，{problems} 题需要关注")
 
 
 def main() -> None:
     args = parse_args()
+    cases = load_agent_cases(args.cases)
+
+    if args.check_data:
+        check_data_health(cases)
+        return
+
+    check_baseline()
+    if args.update_baseline:
+        BASELINE_FILE.unlink(missing_ok=True)
+        check_baseline()
+        print("基线已更新")
+
     is_ollama = "localhost" in args.base_url or "127.0.0.1" in args.base_url
     api_key = "ollama" if is_ollama else os.environ["KIMI_API_KEY"]
-
-    cases = load_agent_cases(args.cases)
     safe_model = args.model.replace(":", "_")  # 文件名里不用冒号
     run_id = f"{datetime.now():%Y%m%d_%H%M%S}_{safe_model}"
     run_path = Path("results") / EVAL_NAME / f"{run_id}.jsonl"

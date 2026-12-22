@@ -129,6 +129,31 @@ def run_agent(
 
 # ---------- 判分 ----------
 
+def snapshot_fingerprint() -> tuple[str, dict]:
+    """计算 fund_wide 当前内容的指纹 + 元信息。
+
+    评测集的正确答案运行时才算，本身不绑定数据；但评测集出题时隐含着
+    对数据分布的假设（代码存在、阈值有区分度）。指纹用于检测「考卷被换」：
+    重建 DuckDB 后指纹必变，此时历史 run 的分数与新数据不可直接对比。
+    """
+    import hashlib
+
+    con = duckdb.connect(DB_PATH, read_only=True)
+    try:
+        rows = con.execute(
+            "SELECT code, name, fund_type, scale_yi, max_drawdown_1y, return_1y "
+            "FROM fund_wide ORDER BY code").fetchall()
+        meta_rows = con.execute(
+            "SELECT built_at, nav_end_date, fund_count FROM snapshot_meta").fetchall()
+    finally:
+        con.close()
+    h = hashlib.sha1()
+    for row in rows:
+        h.update(repr(row).encode())
+    meta = dict(zip(("built_at", "nav_end_date", "fund_count"), meta_rows[0])) if meta_rows else {}
+    return h.hexdigest()[:12], meta
+
+
 def ground_truth_codes(expected_args: dict) -> set[str]:
     """用期望槽位跑标准 SQL，得到筛选结果的标准答案集合。"""
     conds, params = [], []

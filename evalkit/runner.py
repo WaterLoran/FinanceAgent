@@ -8,6 +8,7 @@ from dataclasses import asdict, dataclass
 from datetime import datetime
 from pathlib import Path
 
+from evalkit import observability
 from evalkit.datasets import Case
 from evalkit.graders import Grader
 from evalkit.llm import ask_llm_async
@@ -119,31 +120,39 @@ class Runner:
         async with self._sem:
             t0 = time.perf_counter()
             cached, error = False, None
+            correct = None
             content, p_tok, c_tok, total_tok = None, 0, 0, 0
 
-            key = ResponseCache.key(self.model, self.system_prompt, case.input)
-            hit = self.cache.get(key) if self.cache else None
-            if hit:
-                cached = True
-                content = hit["content"]
-                p_tok, c_tok, total_tok = hit["prompt_tokens"], hit["completion_tokens"], hit["total_tokens"]
-            else:
-                try:
-                    content, usage = await ask_llm_async(case.input, self.system_prompt, self.model)
-                    p_tok, c_tok, total_tok = usage.prompt_tokens, usage.completion_tokens, usage.total_tokens
-                    if self.cache:
-                        await self.cache.append(key, content, usage)
-                except Exception as e:
-                    error = f"{type(e).__name__}: {e}"[:200]
+            async def work() -> None:
+                nonlocal cached, error, correct, content, p_tok, c_tok, total_tok
+                key = ResponseCache.key(self.model, self.system_prompt, case.input)
+                hit = self.cache.get(key) if self.cache else None
+                if hit:
+                    cached = True
+                    content = hit["content"]
+                    p_tok, c_tok, total_tok = hit["prompt_tokens"], hit["completion_tokens"], hit["total_tokens"]
+                else:
+                    try:
+                        content, usage = await ask_llm_async(case.input, self.system_prompt, self.model)
+                        p_tok, c_tok, total_tok = usage.prompt_tokens, usage.completion_tokens, usage.total_tokens
+                        if self.cache:
+                            await self.cache.append(key, content, usage)
+                    except Exception as e:
+                        error = f"{type(e).__name__}: {e}"[:200]
 
+                if grader and error is None:
+                    try:
+                        correct = grader.grade(case.expected, content)
+                        observability.score_current_trace(
+                            "correct",
+                            1.0 if correct else 0.0,
+                            comment=f"expected={case.expected}｜output={content}",
+                        )
+                    except Exception as e:
+                        error = f"grader: {type(e).__name__}: {e}"[:200]
+
+            await observability.observe_case(case, self.run_id, work, output_getter=lambda: content)
             latency = time.perf_counter() - t0
-
-            correct = None
-            if grader and error is None:
-                try:
-                    correct = grader.grade(case.expected, content)
-                except Exception as e:
-                    error = f"grader: {type(e).__name__}: {e}"[:200]
 
             rec = CaseResult(
                 run_id=self.run_id,

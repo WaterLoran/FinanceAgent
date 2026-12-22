@@ -1,0 +1,96 @@
+"""可观测性层：本地 Langfuse 集成（适配 langfuse SDK v5 的 OTel 架构）。
+
+设计原则：未配置 LANGFUSE_* 环境变量时，这里的一切都是空操作，
+评测流程完全不感知它的存在。
+
+需要 .env 中配置：
+    LANGFUSE_PUBLIC_KEY=pk-lf-...
+    LANGFUSE_SECRET_KEY=sk-lf-...
+    LANGFUSE_HOST=http://localhost:3000
+"""
+
+import os
+
+from dotenv import load_dotenv
+
+load_dotenv()
+
+_state: dict = {"enabled": None, "client": None, "observed": None}
+
+
+def enabled() -> bool:
+    if _state["enabled"] is None:
+        configured = all(
+            os.environ.get(k)
+            for k in ("LANGFUSE_PUBLIC_KEY", "LANGFUSE_SECRET_KEY")
+        ) and bool(_host())
+        if configured:
+            try:
+                import langfuse  # noqa: F401
+            except ImportError:
+                print("提示：已配置 LANGFUSE_* 但未安装 langfuse，请运行 uv add langfuse")
+                configured = False
+        _state["enabled"] = configured
+        if configured:
+            print(f"Langfuse 观测已启用：{_host()}")
+    return _state["enabled"]
+
+
+def _host() -> str:
+    """兼容 LANGFUSE_HOST 与 LANGFUSE_BASE_URL 两种写法。"""
+    return os.environ.get("LANGFUSE_HOST") or os.environ.get("LANGFUSE_BASE_URL", "")
+
+
+def _client():
+    if _state["client"] is None:
+        from langfuse import Langfuse
+
+        _state["client"] = Langfuse(
+            public_key=os.environ["LANGFUSE_PUBLIC_KEY"],
+            secret_key=os.environ["LANGFUSE_SECRET_KEY"],
+            host=_host(),
+        )
+    return _state["client"]
+
+
+def _observed_fn():
+    """@observe 装饰的包装函数：一次评测用例 = 一个 trace（懒加载，避免无条件引入 SDK）。"""
+    if _state["observed"] is None:
+        from langfuse import observe
+
+        @observe(capture_input=False, capture_output=False)
+        async def _run(case, run_id: str, fn, output_getter):
+            client = _client()
+            client.update_current_span(
+                name=f"{case.id}｜{case.tag}",
+                input={"input": case.input, "expected": case.expected},
+                metadata={"run_id": run_id, "tag": case.tag},
+            )
+            try:
+                result = await fn()
+                output = output_getter()
+                if output is not None:
+                    client.update_current_span(output=output)
+                return result
+            finally:
+                client.flush()
+
+        _state["observed"] = _run
+    return _state["observed"]
+
+
+async def observe_case(case, run_id: str, fn, output_getter=lambda: None):
+    """把一次用例的执行包成一个 trace；未启用时直接执行 fn。"""
+    if not enabled():
+        return await fn()
+    return await _observed_fn()(case, run_id, fn, output_getter)
+
+
+def score_current_trace(name: str, value: float, comment: str = "") -> None:
+    """把判分结果作为 score 挂到当前 trace 上，trace 与评测分数关联。"""
+    if not enabled():
+        return
+    try:
+        _client().score_current_trace(name=name, value=value, comment=comment)
+    except Exception as e:
+        print(f"langfuse 打分失败（不影响评测）：{e}")

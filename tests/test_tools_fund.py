@@ -114,3 +114,16 @@ def test_empty_string_fund_type_means_no_filter():
     """模型可能传 fund_type=""（空串），应视为不限类型而不是筛出空集。"""
     assert {r["code"] for r in filter_funds_sop(fund_type="")} == \
            {r["code"] for r in filter_funds_sop()}
+
+
+@pytest.mark.parametrize("junk", [[], 123, 5.5, ["  "], "  "])
+def test_junk_fund_type_normalized(junk):
+    """空 list / 非字符串 / 纯空白等协议垃圾都不得让查询崩溃或改变语义。"""
+    assert {r["code"] for r in filter_funds_sop(fund_type=junk)} == \
+           {r["code"] for r in filter_funds_sop()}
+
+
+def test_list_fund_type_takes_first_element():
+    """模型把 fund_type 包成 list（实测出现过），应取出第一个有效值。"""
+    assert {r["code"] for r in filter_funds_sop(fund_type=["债券型"])} == \
+           {r["code"] for r in filter_funds_sop(fund_type="债券型")}

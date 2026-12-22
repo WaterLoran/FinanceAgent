@@ -2,31 +2,52 @@
 
 所有逻辑在 evalkit/agent.py，这里只做：加载用例 → 跑 Agent → 判分 → 汇总。
 
-运行：uv run python eval_step1.py
+运行：
+  uv run python eval_step1.py                                # Kimi k2.8preview
+  uv run python eval_step1.py --model qwen2.5:0.5b \
+      --base-url http://localhost:11434/v1                   # 本地 Ollama（api_key 自动用占位值）
 """
 
+import argparse
 import json
+import os
 from datetime import datetime
 from pathlib import Path
 
 from agent_step1 import SYSTEM_PROMPT, TOOL_FUNCTIONS, TOOLS
 from evalkit.agent import grade_case, ground_truth_codes, load_agent_cases, run_agent
-from evalkit.llm import DEFAULT_MODEL
+from evalkit.llm import DEFAULT_MODEL, KIMI_BASE_URL
 
 EVAL_NAME = "step1"
 CASES_FILE = "evals/step1_cases.jsonl"
 
 
+def parse_args() -> argparse.Namespace:
+    p = argparse.ArgumentParser(description="Step 1 Agent 评测")
+    p.add_argument("--model", default=DEFAULT_MODEL, help="模型名，默认 Kimi k2.8preview")
+    p.add_argument("--base-url", default=KIMI_BASE_URL,
+                   help="OpenAI 兼容端点，默认 Kimi；本地 Ollama 用 http://localhost:11434/v1")
+    p.add_argument("--cases", default=CASES_FILE, help="评测集 jsonl 路径")
+    return p.parse_args()
+
+
 def main() -> None:
-    cases = load_agent_cases(CASES_FILE)
-    run_id = f"{datetime.now():%Y%m%d_%H%M%S}_{DEFAULT_MODEL}"
+    args = parse_args()
+    is_ollama = "localhost" in args.base_url or "127.0.0.1" in args.base_url
+    api_key = "ollama" if is_ollama else os.environ["KIMI_API_KEY"]
+
+    cases = load_agent_cases(args.cases)
+    safe_model = args.model.replace(":", "_")  # 文件名里不用冒号
+    run_id = f"{datetime.now():%Y%m%d_%H%M%S}_{safe_model}"
     run_path = Path("results") / EVAL_NAME / f"{run_id}.jsonl"
     run_path.parent.mkdir(parents=True, exist_ok=True)
+    print(f"模型: {args.model}  端点: {args.base_url}  用例: {len(cases)} 题")
 
     records = []
     for i, case in enumerate(cases, 1):
         truth = ground_truth_codes(case.expected_args) if case.grader == "filter" else None
-        run = run_agent(case.input, SYSTEM_PROMPT, TOOLS, TOOL_FUNCTIONS, DEFAULT_MODEL)
+        run = run_agent(case.input, SYSTEM_PROMPT, TOOLS, TOOL_FUNCTIONS,
+                        args.model, base_url=args.base_url, api_key=api_key)
         grade = grade_case(case, run, truth)
 
         rec = {

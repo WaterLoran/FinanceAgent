@@ -22,6 +22,16 @@
 /Users/fengjincong/Develop/LoranBlog/docs/Agent评测/FinanceAgent/
 ```
 
-- 已有博客：《从评测脚本到评测框架-FinanceAgent-Step0项目结构拆解.md》《Langfuse实战-本地部署与评测接入.md》
+- 已有博客：《从评测脚本到评测框架-FinanceAgent-Step0项目结构拆解.md》《Langfuse实战-本地部署与评测接入.md》《SOP槽位填充-FinanceAgent-Step1工具调用与Agent评测.md》《SOP槽位填充工具调用评测的两个badcase-失败定位方法-FinanceAgent-Step1复盘.md》
 - 格式约定：参考 LoranBlog 现有文章——无需 YAML frontmatter，`# 标题` 开头，标题下放核心命题引用块；站内链接格式 `[标题](/Agent评测/xxx)`
 - 新增/删除文章或目录变动后，在 LoranBlog 根目录执行 `python3 build_config.py` 重新生成站点配置（依赖 `pypinyin`）
+
+## 博客素材提醒
+工作过程中遇到**适合写成博客的素材**时，主动提醒用户写博客，不要等用户想起。典型触发场景：
+
+- **问题排查/badcase 复盘**：评测失败归因、环境排错、接口抽风的兜底处理（如 DuckDB 写锁冲突、akshare 缺列）
+- **方案权衡**：在多个可行方案之间做选择的过程和理由（如 SOP 槽位填充 vs 让模型自由写 SQL）
+- **指标/结论**：跑出有意思的评测数据、通过率对比、失败分布
+- **方法论沉淀**：一套做法被验证有效，可以抽象成可复用的清单或框架
+
+提醒时给出建议的主题、核心论点和可用的证据（commit、结果文件、日志路径），用户确认后再动笔，写完后按上面的约定归档并更新本文档的「已有博客」清单。

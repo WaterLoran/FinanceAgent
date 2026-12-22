@@ -71,10 +71,18 @@ def run_agent(
     tools: list[dict],
     tool_functions: dict,
     model: str,
+    base_url: str | None = None,
+    api_key: str | None = None,
 ) -> AgentRun:
-    """跑一轮 Function Calling 循环（同步，评测时逐题串行）。"""
-    client = OpenAI(api_key=os.environ["KIMI_API_KEY"],
-                    base_url="https://api.kimi.com/coding/v1")
+    """跑一轮 Function Calling 循环（同步，评测时逐题串行）。
+
+    base_url/api_key 缺省走 Kimi；传 base_url 即可切换任意 OpenAI 兼容端点
+    （如本地 Ollama：http://localhost:11434/v1，api_key 随便填非空字符串）。
+    """
+    client = OpenAI(
+        api_key=api_key or os.environ["KIMI_API_KEY"],
+        base_url=base_url or "https://api.kimi.com/coding/v1",
+    )
     messages = [{"role": "system", "content": system_prompt},
                 {"role": "user", "content": input_text}]
     run = AgentRun(final_text="")
@@ -93,7 +101,15 @@ def run_agent(
                 return run
 
             for call in msg.tool_calls:
-                args = json.loads(call.function.arguments)
+                try:
+                    args = json.loads(call.function.arguments)
+                except json.JSONDecodeError:
+                    # 小模型常吐出非法 JSON：记下来当错误证据，别崩
+                    run.tool_calls.append({"name": call.function.name,
+                                           "arguments": None,
+                                           "raw": call.function.arguments})
+                    run.error = f"工具参数不是合法 JSON: {call.function.arguments[:100]}"
+                    return run
                 run.tool_calls.append({"name": call.function.name, "arguments": args})
                 func = tool_functions.get(call.function.name)
                 if func is None:
@@ -183,7 +199,15 @@ def grade_case(case: AgentCase, run: AgentRun, truth: set[str] | None) -> dict:
             return {"correct": False, "slot_ok": False, "overlap": 0.0,
                     "note": f"一次 filter_funds_sop 都没调: {run.tool_calls}"}
         from tools_fund import filter_funds_sop  # 只查冻结快照，无副作用
-        actual_rows = filter_funds_sop(**target["arguments"])
+        try:
+            actual_rows = filter_funds_sop(**target["arguments"])
+        except TypeError as e:
+            # 模型传了工具不认识的参数名（如把 codes 塞给 filter_funds_sop）
+            return {"correct": False, "slot_ok": False, "overlap": 0.0,
+                    "note": f"参数无法执行: {type(e).__name__}: {e}"[:200]}
+        except Exception as e:
+            return {"correct": False, "slot_ok": False, "overlap": 0.0,
+                    "note": f"查询执行失败: {type(e).__name__}: {e}"[:200]}
         actual = {r["code"] for r in actual_rows}
         union = actual | truth
         overlap = len(actual & truth) / len(union) if union else 1.0

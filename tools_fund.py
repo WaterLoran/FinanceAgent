@@ -65,7 +65,13 @@ def filter_funds_sop(
     """
     conditions = []
     params = []
-    if fund_type:  # 空串/None 都视为不限类型：模型可能传 fund_type=""，不能让它把结果筛空
+    # 小模型会吐协议垃圾（实测过 list、空串、null），统一归一化成干净的 str 或 None，
+    # 不能让它把查询弄崩或把结果悄悄筛空
+    if isinstance(fund_type, list):
+        fund_type = fund_type[0] if fund_type else None
+    if not isinstance(fund_type, str) or not fund_type.strip():
+        fund_type = None  # 空串/None/非字符串都视为不限类型：模型会吐协议垃圾
+    if fund_type:
         conditions.append("fund_type = ?")
         params.append(fund_type.strip())
     if max_drawdown is not None:

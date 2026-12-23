@@ -1,0 +1,452 @@
+[
+  {
+    "report_id": "R01",
+    "file_name": "R01.pdf",
+    "title": "电子行业周报：华为多线新品创新突破，存储涨价放缓但高端产品支撑强劲",
+    "source_url": "https://pdf.dfcfw.com/pdf/H3_AP202612221832961108_1.pdf",
+    "publication_date": "2026-12-22",
+    "page_count": 14,
+    "sha256": "e27f8d2ad160f8fdcc35aae7f8961e86918e02a118f415bce233a6738f77ea19"
+  },
+  {
+    "report_id": "R02",
+    "file_name": "R02.pdf",
+    "title": "电子行业周报：英伟达GTC发布多项成果，WSTS上修2026-2027年半导体市场规模预测",
+    "source_url": "https://pdf.dfcfw.com/pdf/H3_AP202612221832963172_1.pdf",
+    "publication_date": "2026-12-22",
+    "page_count": 14,
+    "sha256": "a8371665389ee096e4b8a4229ae8b0a8d0ccaebb94b5bf34b787caa259d78628"
+  },
+  {
+    "report_id": "R03",
+    "file_name": "R03.pdf",
+    "title": "电子行业11月月报：本土晶圆代工量价齐升，关注订单兑现与估值修复节奏",
+    "source_url": "https://pdf.dfcfw.com/pdf/H3_AP202612221832964271_1.pdf",
+    "publication_date": "2026-12-22",
+    "page_count": 30,
+    "sha256": "3e778da9c9f94746a16942d483163cbcbdba852e54cdbfe8e219e30a24bffceb"
+  },
+  {
+    "report_id": "R04",
+    "file_name": "R04.pdf",
+    "title": "电子行业周报：小米18发布推动终端升级，晶圆代工26Q3产值创新高印证AI算力需求",
+    "source_url": "https://pdf.dfcfw.com/pdf/H3_AP202612221832967279_1.pdf",
+    "publication_date": "2026-12-22",
+    "page_count": 14,
+    "sha256": "34fc410c514be4794a100d17c00afdcd2d3af5500abd39dd91f791f55ca9fcfe"
+  },
+  {
+    "report_id": "R05",
+    "file_name": "R05.pdf",
+    "title": "电子行业周报：美光科技HBM 2027年产能售罄，AI模型聚焦降本与实时交互",
+    "source_url": "https://pdf.dfcfw.com/pdf/H3_AP202612221832992605_1.pdf",
+    "publication_date": "2026-12-22",
+    "page_count": 14,
+    "sha256": "d27104183ce26be46625c99b5ea99b13ef7c68fac92207546404200884b6ccb6"
+  },
+  {
+    "report_id": "R06",
+    "file_name": "R06.pdf",
+    "title": "半导体行业点评报告：MATCH法案列入众议院快速审议清单，看好国产半导体设备零部件、材料战略地位提升",
+    "source_url": "https://pdf.dfcfw.com/pdf/H3_AP202612201832927589_1.pdf",
+    "publication_date": "2026-12-21",
+    "page_count": 11,
+    "sha256": "97468774f11dfafb089075b17c55e802ded1902c4b104d7841cabebd1689a899"
+  },
+  {
+    "report_id": "R07",
+    "file_name": "R07.pdf",
+    "title": "半导体行业点评报告：美光入股wolfspeed，12英寸碳化硅进入先进封装领域",
+    "source_url": "https://pdf.dfcfw.com/pdf/H3_AP202612211832935043_1.pdf",
+    "publication_date": "2026-12-21",
+    "page_count": 4,
+    "sha256": "25204b489203635d91363ee81fee351b692eb4d7565dcc3c8c0824c3e68ecb16"
+  },
+  {
+    "report_id": "R08",
+    "file_name": "R08.pdf",
+    "title": "芯片散热专题报告：单芯片功耗持续提高，向解决核心热源方向迈进",
+    "source_url": "https://pdf.dfcfw.com/pdf/H3_AP202612181832865631_1.pdf",
+    "publication_date": "2026-12-18",
+    "page_count": 36,
+    "sha256": "dfd27790de848220604362116abaa16c012ca49c241598e9752913abea66e18c"
+  },
+  {
+    "report_id": "R09",
+    "file_name": "R09.pdf",
+    "title": "海外半导体出口管制趋严，OpenAI加速迭代",
+    "source_url": "https://pdf.dfcfw.com/pdf/H3_AP202612151832731605_1.pdf",
+    "publication_date": "2026-12-15",
+    "page_count": 16,
+    "sha256": "c08c15e88d3dba1061cec0f5dbb59319c3d4e6a1b57ffdf5b980bcd380c3a2d4"
+  },
+  {
+    "report_id": "R10",
+    "file_name": "R10.pdf",
+    "title": "半导体划片机深度报告：AI产业及国产替代双轮驱动，国产划片机迎来发展良机",
+    "source_url": "https://pdf.dfcfw.com/pdf/H3_AP202612151832749614_1.pdf",
+    "publication_date": "2026-12-15",
+    "page_count": 25,
+    "sha256": "f99ce8eecfbcdf6065d9efe6d0d1b59d8ec1551379dbc8ffd10d2bb53514c55a"
+  },
+  {
+    "report_id": "R11",
+    "file_name": "R11.pdf",
+    "title": "半导体设备行业前瞻：AI算力扩产支撑需求，国产替代深化信用分层",
+    "source_url": "https://pdf.dfcfw.com/pdf/H3_AP202612141832687224_1.pdf",
+    "publication_date": "2026-12-14",
+    "page_count": 16,
+    "sha256": "3839be2f8f7769bccc45f7035dc3cbca1a03a9004aef34d88ed580897ffcb11b"
+  },
+  {
+    "report_id": "R12",
+    "file_name": "R12.pdf",
+    "title": "功率半导体2027年行业展望：供给刚性、需求分层，行业高景气运行",
+    "source_url": "https://pdf.dfcfw.com/pdf/H3_AP202612141832687229_1.pdf",
+    "publication_date": "2026-12-14",
+    "page_count": 13,
+    "sha256": "d05865ca0de7420a8aae7641de4e11e642bdb25ca47d3f728de4897d9172ecc6"
+  },
+  {
+    "report_id": "R13",
+    "file_name": "R13.pdf",
+    "title": "电子行业周报：国产万卡集群规模落地，长鑫AI存储进展顺利",
+    "source_url": "https://pdf.dfcfw.com/pdf/H3_AP202612131832671779_1.pdf",
+    "publication_date": "2026-12-13",
+    "page_count": 3,
+    "sha256": "f2bf16f7f59ffbb113ff9720d029c6207b91accb76986fdf72c60b88f3043cf0"
+  },
+  {
+    "report_id": "R14",
+    "file_name": "R14.pdf",
+    "title": "电子行业周报：国产算力芯片持续突破，继续看好自主可控产业链",
+    "source_url": "https://pdf.dfcfw.com/pdf/H3_AP202612131832673103_1.pdf",
+    "publication_date": "2026-12-13",
+    "page_count": 8,
+    "sha256": "31ba0f684297e9b60a3cc4aa5fc1522cbc5ce1e4802411c24a1164d68154c99a"
+  },
+  {
+    "report_id": "R15",
+    "file_name": "R15.pdf",
+    "title": "半导体2027年展望：再平衡，新起点",
+    "source_url": "https://pdf.dfcfw.com/pdf/H3_AP202612101832565928_1.pdf",
+    "publication_date": "2026-12-10",
+    "page_count": 66,
+    "sha256": "95841eed8072c8d478ca201389b44bc49361d56bac833b86df4cc4fdfe9660d8"
+  },
+  {
+    "report_id": "R16",
+    "file_name": "R16.pdf",
+    "title": "半导体行业研究：供给侧出清+需求侧多点开花，SiC行业有望重回增长阶段",
+    "source_url": "https://pdf.dfcfw.com/pdf/H3_AP202612081832473551_1.pdf",
+    "publication_date": "2026-12-08",
+    "page_count": 26,
+    "sha256": "dc6d41c319b71a6fed2dbe6ade4c63d68803d09b1e813bd7c743be57109eb10e"
+  },
+  {
+    "report_id": "R17",
+    "file_name": "R17.pdf",
+    "title": "电子行业跟踪报告：半导体设备及零部件维持高景气，光掩模材料采购价拟上涨",
+    "source_url": "https://pdf.dfcfw.com/pdf/H3_AP202612071832437683_1.pdf",
+    "publication_date": "2026-12-07",
+    "page_count": 8,
+    "sha256": "857d44604a6b990c409fa992326c4dad6bf581dd76d6efceaa84963f1b074747"
+  },
+  {
+    "report_id": "R18",
+    "file_name": "R18.pdf",
+    "title": "半导体12月投资策略：建议关注国产算力链和本土制造链",
+    "source_url": "https://pdf.dfcfw.com/pdf/H3_AP202612071832453955_1.pdf",
+    "publication_date": "2026-12-07",
+    "page_count": 20,
+    "sha256": "a22394e74966cca129c389780a9e994af7144382b4697568ae2943632d8eb1ef"
+  },
+  {
+    "report_id": "R19",
+    "file_name": "R19.pdf",
+    "title": "半导体：APDC 2026先进封装开发者大会要点",
+    "source_url": "https://pdf.dfcfw.com/pdf/H3_AP202612071832455670_1.pdf",
+    "publication_date": "2026-12-07",
+    "page_count": 8,
+    "sha256": "2dba7899a86386f625fd3d1d7d1a547f6e42f2ccd534781ef1919be617a85c0c"
+  },
+  {
+    "report_id": "R20",
+    "file_name": "R20.pdf",
+    "title": "电子行业研究：台积电加码美国产能，半导体设备需求持续强劲",
+    "source_url": "https://pdf.dfcfw.com/pdf/H3_AP202612061832423889_1.pdf",
+    "publication_date": "2026-12-06",
+    "page_count": 8,
+    "sha256": "4ba51e19cb08dba639d6024558ff92eecb2e98b5cb75d53344355d1241359ef3"
+  },
+  {
+    "report_id": "R21",
+    "file_name": "R21.pdf",
+    "title": "半导体前驱体行业深度：先进制程量价齐升，国产替代加速突围",
+    "source_url": "https://pdf.dfcfw.com/pdf/H3_AP202612051832397103_1.pdf",
+    "publication_date": "2026-12-05",
+    "page_count": 20,
+    "sha256": "170f6454c78100f13416730a572560b83e604d57ace4e18599c15f71121d30d8"
+  },
+  {
+    "report_id": "R22",
+    "file_name": "R22.pdf",
+    "title": "电子行业研究周报：华为拟发布自研HBM及逻辑堆叠等技术，存储产值下修",
+    "source_url": "https://pdf.dfcfw.com/pdf/H3_AP202612041832381806_1.pdf",
+    "publication_date": "2026-12-04",
+    "page_count": 11,
+    "sha256": "0332dc3f0c06b6978653c2d53f10dc01b90f12670fef5d3b4e2533b9e6fc0f12"
+  },
+  {
+    "report_id": "R23",
+    "file_name": "R23.pdf",
+    "title": "电子行业周报：第三季度全球半导体销售额达到5,177亿美元",
+    "source_url": "https://pdf.dfcfw.com/pdf/H3_AP202612041832386643_1.pdf",
+    "publication_date": "2026-12-04",
+    "page_count": 10,
+    "sha256": "37a0c693ae8021ec50dd2063aac2e299a416189df620918d91164403745a0a21"
+  },
+  {
+    "report_id": "R24",
+    "file_name": "R24.pdf",
+    "title": "电子行业深度报告：汇添富上证科创板芯片ETF：聚焦产业链核心环节，把握芯片成长机遇",
+    "source_url": "https://pdf.dfcfw.com/pdf/H3_AP202612021832289365_1.pdf",
+    "publication_date": "2026-12-02",
+    "page_count": 24,
+    "sha256": "8c2f9f9baf92b6f59c6f0b6859f661d4fa1b8b29999174f42bba0d7143ff01b9"
+  },
+  {
+    "report_id": "R25",
+    "file_name": "R25.pdf",
+    "title": "电子行业跟踪报告：广东鼓励算力中心优先使用国产算力芯片，华为定制HBM方案亮相",
+    "source_url": "https://pdf.dfcfw.com/pdf/H3_AP202611301832205260_1.pdf",
+    "publication_date": "2026-11-30",
+    "page_count": 7,
+    "sha256": "b1c05eb5480c4c18b8239a75e862408d0674e105adea61e6418ce4aa8cc21478"
+  },
+  {
+    "report_id": "R26",
+    "file_name": "R26.pdf",
+    "title": "半导体行业研究：功率半导体市场结构性缺货或将延续，看好相关受益标的",
+    "source_url": "https://pdf.dfcfw.com/pdf/H3_AP202611261832063504_1.pdf",
+    "publication_date": "2026-11-26",
+    "page_count": 19,
+    "sha256": "6de4e87e8d0dafbabe9844076a377af1266604b67d19a9a39a3bb5b50a8d6081"
+  },
+  {
+    "report_id": "R27",
+    "file_name": "R27.pdf",
+    "title": "电子行业周报：美国BIS更新AI管制，国产芯片自主可控加速",
+    "source_url": "https://pdf.dfcfw.com/pdf/H3_AP202611231831941265_1.pdf",
+    "publication_date": "2026-11-23",
+    "page_count": 3,
+    "sha256": "98db7ededef7ea7cf0609f16ca7417d6b87408c7342a11d1b72c8e50278a2fe9"
+  },
+  {
+    "report_id": "R28",
+    "file_name": "R28.pdf",
+    "title": "电子周观点：BIS收紧先进芯片管制，关注国产晶圆代工与设备机会",
+    "source_url": "https://pdf.dfcfw.com/pdf/H3_AP202611231831947794_1.pdf",
+    "publication_date": "2026-11-23",
+    "page_count": 8,
+    "sha256": "bd9e9eed69bd8a5550c1c60e930442bcb550389fbfaf0a5a80560d2e5a48cd0c"
+  },
+  {
+    "report_id": "R29",
+    "file_name": "R29.pdf",
+    "title": "电子行业研究：ASIC加速放量，ASIC产业链成长可期",
+    "source_url": "https://pdf.dfcfw.com/pdf/H3_AP202611201831886799_1.pdf",
+    "publication_date": "2026-11-20",
+    "page_count": 22,
+    "sha256": "e83761d1dfb85dbc3bf557912232db3152b754557cf4ba04f07d052d5e8f7a1a"
+  },
+  {
+    "report_id": "R30",
+    "file_name": "R30.pdf",
+    "title": "中国GPU板块：市场对海外代工断供的担忧反应过度，建议逢低买入",
+    "source_url": "https://pdf.dfcfw.com/pdf/H3_AP202611201831903951_1.pdf",
+    "publication_date": "2026-11-20",
+    "page_count": 3,
+    "sha256": "5e40f0ff1a18ebd78f46ad3b6b286a4a8bfd61f44827075be58b332be2d0d5ab"
+  },
+  {
+    "report_id": "R31",
+    "file_name": "R31.pdf",
+    "title": "电子行业2026年三季报综述：半导体自主可控加速兑现，消费电子景气度持续提升",
+    "source_url": "https://pdf.dfcfw.com/pdf/H3_AP202611181831805447_1.pdf",
+    "publication_date": "2026-11-18",
+    "page_count": 22,
+    "sha256": "8b5ef4d298ecfa80b3232bb58d9988ab62fc7e6bd0b960f3942340b8bebdc715"
+  },
+  {
+    "report_id": "R32",
+    "file_name": "R32.pdf",
+    "title": "电子行业研究：两大晶圆厂指引积极，自主可控主线继续强化",
+    "source_url": "https://pdf.dfcfw.com/pdf/H3_AP202611161831738188_1.pdf",
+    "publication_date": "2026-11-16",
+    "page_count": 8,
+    "sha256": "0386787c201080fec5548094030ff90823ed6db4db5b83e39f20d4977d45e0ea"
+  },
+  {
+    "report_id": "R33",
+    "file_name": "R33.pdf",
+    "title": "电子周观点：中芯Q3业绩超预期，国产算力景气抬升",
+    "source_url": "https://pdf.dfcfw.com/pdf/H3_AP202611161831757236_1.pdf",
+    "publication_date": "2026-11-16",
+    "page_count": 11,
+    "sha256": "8707a6dcf9080d2dfdaa9716d68c6a517b56ee689bd2c594ecc39e953badb566"
+  },
+  {
+    "report_id": "R34",
+    "file_name": "R34.pdf",
+    "title": "电子行业周报：中芯国际2026Q3业绩超预期，平头哥启动分拆上市",
+    "source_url": "https://pdf.dfcfw.com/pdf/H3_AP202612211832953415_1.pdf",
+    "publication_date": "2026-11-16",
+    "page_count": 14,
+    "sha256": "77b40200f241cbbc0e926fccbc7e43864dab92b8696768edbc08b8c45ceac5ed"
+  },
+  {
+    "report_id": "R35",
+    "file_name": "R35.pdf",
+    "title": "半导体三季度业绩综述暨11月投资策略：毛利率持续提高，看好能力圈外扩带来的产业机遇",
+    "source_url": "https://pdf.dfcfw.com/pdf/H3_AP202611151831729074_1.pdf",
+    "publication_date": "2026-11-15",
+    "page_count": 21,
+    "sha256": "91d7a28420a0ae7211b3be84320f63de2cc10e2322f0e0641e19ab088b3b6b70"
+  },
+  {
+    "report_id": "R36",
+    "file_name": "R36.pdf",
+    "title": "中小盘行业深度报告：半导体：七类环节的反弹节奏与盈利面",
+    "source_url": "https://pdf.dfcfw.com/pdf/H3_AP202611141831706018_1.pdf",
+    "publication_date": "2026-11-14",
+    "page_count": 16,
+    "sha256": "2c0837cdc89c0b4cfd3f91a2be2fdb977826edce4b07f2cf5e75d1d75d512e89"
+  },
+  {
+    "report_id": "R37",
+    "file_name": "R37.pdf",
+    "title": "AI算力硬件与存储周期共振：2026年中国半导体产业深度洞察——从AI计算价值链到存储结构升级",
+    "source_url": "https://pdf.dfcfw.com/pdf/H3_AP202611121831664483_1.pdf",
+    "publication_date": "2026-11-12",
+    "page_count": 30,
+    "sha256": "148e0c873dcd58977e343cde26eb4e14f4a73b14a9882f7b0ace13f3b4b804d4"
+  },
+  {
+    "report_id": "R38",
+    "file_name": "R38.pdf",
+    "title": "电子行业10月月报：半导体厂商三季报整体表现良好，展望AI产业链与国产化趋势延续",
+    "source_url": "https://pdf.dfcfw.com/pdf/H3_AP202612211832951025_1.pdf",
+    "publication_date": "2026-11-12",
+    "page_count": 30,
+    "sha256": "8d207204dfdd5a0c3ff06a58a74a1ad899f9ca79a3836dfeb19ce9718a460131"
+  },
+  {
+    "report_id": "R39",
+    "file_name": "R39.pdf",
+    "title": "2026年中国端侧芯片行业：从云端智能到物理AI时代的产业重构（精华版）",
+    "source_url": "https://pdf.dfcfw.com/pdf/H3_AP202611111831633481_1.pdf",
+    "publication_date": "2026-11-11",
+    "page_count": 32,
+    "sha256": "be00719f2049f887264d29350839d4f27d6f134b0884168358ea7f4873775e69"
+  },
+  {
+    "report_id": "R40",
+    "file_name": "R40.pdf",
+    "title": "电子行业周报：华虹宏力Q3产能满载量价齐升，苹果FY2026全年业绩创新高",
+    "source_url": "https://pdf.dfcfw.com/pdf/H3_AP202611091831551575_1.pdf",
+    "publication_date": "2026-11-09",
+    "page_count": 14,
+    "sha256": "bfc380815834a1431be581b3cd1f59d0c5c05b4eb626e0c3f1db838a8576dc48"
+  },
+  {
+    "report_id": "R41",
+    "file_name": "R41.pdf",
+    "title": "能源电子月报：3Q26功率公司业绩环比向上，碳化硅渗透率持续提升",
+    "source_url": "https://pdf.dfcfw.com/pdf/H3_AP202611091831556024_1.pdf",
+    "publication_date": "2026-11-09",
+    "page_count": 22,
+    "sha256": "305fced1aba71e92009da64f1b0df6dc8d900df92e5706ed73cb75644f64b81c"
+  },
+  {
+    "report_id": "R42",
+    "file_name": "R42.pdf",
+    "title": "半导体设备及零部件专题：《大国重器再进阶，核心部件破壁突围》",
+    "source_url": "https://pdf.dfcfw.com/pdf/H3_AP202611081831530493_1.pdf",
+    "publication_date": "2026-11-08",
+    "page_count": 41,
+    "sha256": "eaafefa6f0e339b70ffcc6dea279a99c9dddf01f9d7a1f3a629a8069aada6ec1"
+  },
+  {
+    "report_id": "R43",
+    "file_name": "R43.pdf",
+    "title": "电子行业研究：端侧AI催化密集，关注半导体设备及自主可控机会",
+    "source_url": "https://pdf.dfcfw.com/pdf/H3_AP202611081831534096_1.pdf",
+    "publication_date": "2026-11-08",
+    "page_count": 8,
+    "sha256": "77cc05ec26252168a3ddb9ad557e4bf34338c4d35c3d79e6f3c768a5eb1ae867"
+  },
+  {
+    "report_id": "R44",
+    "file_name": "R44.pdf",
+    "title": "电子行业研究周报：PCB缺料从载板扩及设备与原料，存储需求展望积极",
+    "source_url": "https://pdf.dfcfw.com/pdf/H3_AP202611061831487535_1.pdf",
+    "publication_date": "2026-11-06",
+    "page_count": 10,
+    "sha256": "85e1249b65ebba5e0e023e4c9629b9931eaeae65b8fe4fb43948fe6af1d75b7f"
+  },
+  {
+    "report_id": "R45",
+    "file_name": "R45.pdf",
+    "title": "半导体行业深度报告：溅射靶材行业深度：半导体PVD工艺核心耗材，国产化进程加速",
+    "source_url": "https://pdf.dfcfw.com/pdf/H3_AP202611041831384753_1.pdf",
+    "publication_date": "2026-11-04",
+    "page_count": 23,
+    "sha256": "68e0e4df6000c8c9f43aed497a828b20c240e58dbb164f20ca05d79daf49ded4"
+  },
+  {
+    "report_id": "R46",
+    "file_name": "R46.pdf",
+    "title": "电子行业周报：四大云厂2026Q3云业务延续高增，SK海力士、三星电子业绩亮眼",
+    "source_url": "https://pdf.dfcfw.com/pdf/H3_AP202611031831350223_1.pdf",
+    "publication_date": "2026-11-03",
+    "page_count": 15,
+    "sha256": "c6e50e0bafec6a2c998297da9303635f9ef6155f598ce764b3ae57b4605d6dd3"
+  },
+  {
+    "report_id": "R47",
+    "file_name": "R47.pdf",
+    "title": "半导体设备行业点评：看好半导体检测与量测设备需求增长",
+    "source_url": "https://pdf.dfcfw.com/pdf/H3_AP202611021831334553_1.pdf",
+    "publication_date": "2026-11-02",
+    "page_count": 2,
+    "sha256": "493aab17152eb96a4c0d0f4d66f15243e826b52e23e37c31c68535184f563067"
+  },
+  {
+    "report_id": "R48",
+    "file_name": "R48.pdf",
+    "title": "电子行业周报：台积电CoWoS涨价幅度最高20%，关注AI端侧机会",
+    "source_url": "https://pdf.dfcfw.com/pdf/H3_AP202611011831295227_1.pdf",
+    "publication_date": "2026-11-01",
+    "page_count": 8,
+    "sha256": "f815de62572c109f5db95be4e6270d9acf335835c0c47041ca55c7ddddc7b315"
+  },
+  {
+    "report_id": "R49",
+    "file_name": "R49.pdf",
+    "title": "磷化铟光芯片衬底材料产业链分析：AI时代的“光学基石”",
+    "source_url": "https://pdf.dfcfw.com/pdf/H3_AP202610301831244217_1.pdf",
+    "publication_date": "2026-10-30",
+    "page_count": 5,
+    "sha256": "6350fa9ca1b0161dd72832e529198c7c035d7f6b8f309daf48d313669b1b7604"
+  },
+  {
+    "report_id": "R50",
+    "file_name": "R50.pdf",
+    "title": "半导体：湾芯展2026论坛交流总结",
+    "source_url": "https://pdf.dfcfw.com/pdf/H3_AP202610271831033301_1.pdf",
+    "publication_date": "2026-10-27",
+    "page_count": 10,
+    "sha256": "738ad8b1699c1ae6f7be8257b8c92fdb45ea15bac1a2eaf72e4d59c1729cb958"
+  }
+]

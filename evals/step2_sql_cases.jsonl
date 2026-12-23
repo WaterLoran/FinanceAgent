@@ -1,0 +1,30 @@
+{"id": "s2_q01", "input": "债券型里收益率高于 4% 的，按回撤从小到大排前 5 名", "tag": "排序取TopN", "gold_sql": "SELECT code, name, max_drawdown_1y FROM fund_wide WHERE fund_type='债券型' AND return_1y > 0.04 ORDER BY max_drawdown_1y ASC LIMIT 5"}
+{"id": "s2_q02", "input": "混合型基金中规模最大的 3 只是哪些？", "tag": "排序取TopN", "gold_sql": "SELECT code, name, scale_yi FROM fund_wide WHERE fund_type='混合型' ORDER BY scale_yi DESC LIMIT 3"}
+{"id": "s2_q03", "input": "近一年收益最高的股票型基金是哪只？收益多少？", "tag": "排序取TopN", "gold_sql": "SELECT code, name, return_1y FROM fund_wide WHERE fund_type='股票型' ORDER BY return_1y DESC LIMIT 1"}
+{"id": "s2_q04", "input": "回撤超过 30% 的基金有哪些？按近一年收益从高到低列出来", "tag": "多条件组合", "gold_sql": "SELECT code, name, fund_type, return_1y FROM fund_wide WHERE max_drawdown_1y > 0.3 ORDER BY return_1y DESC"}
+{"id": "s2_q05", "input": "平均收益率最高的是哪一类基金？平均值是多少？", "tag": "聚合统计", "gold_sql": "SELECT fund_type, AVG(return_1y) AS avg_return FROM fund_wide GROUP BY fund_type ORDER BY avg_return DESC LIMIT 1"}
+{"id": "s2_q06", "input": "每个类型的基金各有多少只？按数量从多到少告诉我", "tag": "聚合统计", "gold_sql": "SELECT fund_type, COUNT(*) AS cnt FROM fund_wide GROUP BY fund_type ORDER BY cnt DESC, fund_type"}
+{"id": "s2_q07", "input": "规模在 5 亿到 20 亿之间的基金有哪些？", "tag": "多条件组合", "gold_sql": "SELECT code, name, scale_yi FROM fund_wide WHERE scale_yi BETWEEN 5 AND 20 ORDER BY scale_yi DESC"}
+{"id": "s2_q08", "input": "名称里带「债」字的基金有哪些？", "tag": "模糊匹配", "gold_sql": "SELECT code, name FROM fund_wide WHERE name LIKE '%债%' ORDER BY code"}
+{"id": "s2_q09", "input": "FOF 里规模超过 5 亿的，按回撤从小到大排一下", "tag": "排序取TopN", "gold_sql": "SELECT code, name, scale_yi, max_drawdown_1y FROM fund_wide WHERE fund_type='FOF' AND scale_yi > 5 ORDER BY max_drawdown_1y ASC"}
+{"id": "s2_q10", "input": "QDII 基金里近一年赚钱（收益为正）的有哪些？", "tag": "多条件组合", "gold_sql": "SELECT code, name, return_1y FROM fund_wide WHERE fund_type='QDII' AND return_1y > 0 ORDER BY return_1y DESC"}
+{"id": "s2_q11", "input": "全市场回撤最小的 3 只基金是哪些？", "tag": "排序取TopN", "gold_sql": "SELECT code, name, fund_type, max_drawdown_1y FROM fund_wide ORDER BY max_drawdown_1y ASC LIMIT 3"}
+{"id": "s2_q12", "input": "近一年收益率不到 5% 的指数基金有哪些？", "tag": "多条件组合", "gold_sql": "SELECT code, name, return_1y FROM fund_wide WHERE fund_type='指数型' AND return_1y < 0.05 ORDER BY return_1y DESC"}
+{"id": "s2_q13", "input": "规模不到 1 亿的基金一共有多少只？", "tag": "聚合统计", "gold_sql": "SELECT COUNT(*) AS cnt FROM fund_wide WHERE scale_yi < 1"}
+{"id": "s2_q14", "input": "每个类型的平均规模是多少亿？按平均规模从大到小排", "tag": "聚合统计", "gold_sql": "SELECT fund_type, AVG(scale_yi) AS avg_scale FROM fund_wide GROUP BY fund_type ORDER BY avg_scale DESC"}
+{"id": "s2_q15", "input": "收益高于 10% 而且回撤控制在 25% 以内的基金有哪些？", "tag": "多条件组合", "gold_sql": "SELECT code, name, fund_type, return_1y, max_drawdown_1y FROM fund_wide WHERE return_1y > 0.1 AND max_drawdown_1y < 0.25 ORDER BY return_1y DESC"}
+{"id": "s2_q16", "input": "收益前 10 名的基金里，回撤低于 50% 的有哪些？", "tag": "子查询CTE", "gold_sql": "WITH top10 AS (SELECT * FROM fund_wide ORDER BY return_1y DESC LIMIT 10) SELECT code, name, return_1y, max_drawdown_1y FROM top10 WHERE max_drawdown_1y < 0.5 ORDER BY return_1y DESC"}
+{"id": "s2_q17", "input": "股票型或混合型里规模超过 5 亿的，按收益从高到低取前 5", "tag": "排序取TopN", "gold_sql": "SELECT code, name, fund_type, scale_yi, return_1y FROM fund_wide WHERE fund_type IN ('股票型','混合型') AND scale_yi > 5 ORDER BY return_1y DESC LIMIT 5"}
+{"id": "s2_q18", "input": "基金代码以 02 开头的基金有哪些？", "tag": "模糊匹配", "gold_sql": "SELECT code, name FROM fund_wide WHERE code LIKE '02%' ORDER BY code"}
+{"id": "s2_q19", "input": "每个类型里近一年收益最高的基金分别是哪只？每类给我一只", "tag": "子查询CTE", "gold_sql": "SELECT a.fund_type, a.code, a.name, a.return_1y FROM fund_wide a WHERE a.return_1y = (SELECT MAX(b.return_1y) FROM fund_wide b WHERE b.fund_type = a.fund_type) ORDER BY a.fund_type"}
+{"id": "s2_q20", "input": "回撤超过 40% 的基金有几只？", "tag": "聚合统计", "gold_sql": "SELECT COUNT(*) AS cnt FROM fund_wide WHERE max_drawdown_1y > 0.4"}
+{"id": "s2_q21", "input": "规模最大的前 5 只基金是哪些？分别是什么类型？", "tag": "排序取TopN", "gold_sql": "SELECT code, name, fund_type, scale_yi FROM fund_wide ORDER BY scale_yi DESC LIMIT 5"}
+{"id": "s2_q22", "input": "收益最高的债券型基金是哪只？", "tag": "排序取TopN", "gold_sql": "SELECT code, name, return_1y FROM fund_wide WHERE fund_type='债券型' ORDER BY return_1y DESC LIMIT 1"}
+{"id": "s2_q23", "input": "指数基金中规模 1 亿以上的，按收益从高到低排", "tag": "多条件组合", "gold_sql": "SELECT code, name, scale_yi, return_1y FROM fund_wide WHERE fund_type='指数型' AND scale_yi >= 1 ORDER BY return_1y DESC"}
+{"id": "s2_q24", "input": "规模 10 亿以上的基金里，收益最低的是哪 3 只？", "tag": "排序取TopN", "gold_sql": "SELECT code, name, scale_yi, return_1y FROM fund_wide WHERE scale_yi >= 10 ORDER BY return_1y ASC LIMIT 3"}
+{"id": "s2_q25", "input": "平均回撤最低的是哪类基金？平均回撤多少？", "tag": "聚合统计", "gold_sql": "SELECT fund_type, AVG(max_drawdown_1y) AS avg_dd FROM fund_wide GROUP BY fund_type ORDER BY avg_dd ASC LIMIT 1"}
+{"id": "s2_q26", "input": "回撤在 1% 到 10% 之间的基金，按规模从大到小列出来", "tag": "多条件组合", "gold_sql": "SELECT code, name, scale_yi, max_drawdown_1y FROM fund_wide WHERE max_drawdown_1y BETWEEN 0.01 AND 0.1 ORDER BY scale_yi DESC"}
+{"id": "s2_q27", "input": "近一年收益排名前 5 的基金名称和收益率给我", "tag": "排序取TopN", "gold_sql": "SELECT name, return_1y FROM fund_wide ORDER BY return_1y DESC LIMIT 5"}
+{"id": "s2_q28", "input": "每个类型中规模最大的那一只基金分别是？按类型名排序", "tag": "子查询CTE", "gold_sql": "SELECT a.fund_type, a.code, a.name, a.scale_yi FROM fund_wide a WHERE a.scale_yi = (SELECT MAX(b.scale_yi) FROM fund_wide b WHERE b.fund_type = a.fund_type) ORDER BY a.fund_type"}
+{"id": "s2_q29", "input": "按规模从大到小排，第 6 名到第 10 名的基金是哪些？", "tag": "排序取TopN", "gold_sql": "SELECT code, name, scale_yi FROM fund_wide ORDER BY scale_yi DESC LIMIT 5 OFFSET 5"}
+{"id": "s2_q30", "input": "混合型基金的平均收益和平均回撤分别是多少？", "tag": "聚合统计", "gold_sql": "SELECT AVG(return_1y) AS avg_return, AVG(max_drawdown_1y) AS avg_dd FROM fund_wide WHERE fund_type='混合型'"}

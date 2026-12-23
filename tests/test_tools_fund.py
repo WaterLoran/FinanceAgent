@@ -9,9 +9,8 @@
 import duckdb
 import pytest
 
+import tools_fund
 from tools_fund import filter_funds_sop
-
-DB_PATH = "data/funds.duckdb"
 
 
 def reference_filter(
@@ -33,10 +32,11 @@ def reference_filter(
     if min_scale_yi is not None:
         conds.append(f"scale_yi >= {min_scale_yi}")
     where = " WHERE " + " AND ".join(conds) if conds else ""
-    con = duckdb.connect(DB_PATH, read_only=True)
+    limit = max(1, min(int(limit), 100))
+    con = duckdb.connect(tools_fund.DB_PATH, read_only=True)
     try:
         df = con.execute(
-            f"SELECT code FROM fund_wide{where} ORDER BY scale_yi DESC LIMIT {limit}"
+            f"SELECT code FROM fund_wide{where} ORDER BY scale_yi DESC, code ASC LIMIT {limit}"
         ).fetchdf()
     finally:
         con.close()
@@ -98,7 +98,7 @@ def test_filter_matches_reference_sql(cid, fund_type, max_drawdown, min_scale_yi
 
 
 def test_limit_clamped_to_100():
-    """limit 超过 100 应被钳制（表里只有 46 只，返回全部且不报错）。"""
+    """limit 超过 100 应被钳制（返回不超过 100 条且不报错）。"""
     rows = filter_funds_sop(limit=9999)
     assert len(rows) <= 100
 

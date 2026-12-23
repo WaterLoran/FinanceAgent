@@ -106,7 +106,8 @@ def _observed_agent_fn():
                 metadata={"run_id": run_id, "tag": case.tag, "grader": case.grader},
             )
             tags = list(dict.fromkeys(
-                [run_id, case.tag, case.grader, ctx.get("model", ""), "step1"]))
+                [run_id, case.tag, case.grader, ctx.get("model", ""),
+                 ctx.get("step", "step1")]))
             try:
                 with propagate_attributes(
                     tags=tags,

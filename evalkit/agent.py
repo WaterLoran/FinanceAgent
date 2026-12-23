@@ -9,6 +9,7 @@
 import hashlib
 import json
 import os
+import threading
 import time
 from dataclasses import asdict, dataclass, field
 from pathlib import Path
@@ -17,9 +18,10 @@ import duckdb
 from dotenv import load_dotenv
 from openai import OpenAI
 
+import tools_fund
+
 load_dotenv()
 
-DB_PATH = "data/funds.duckdb"
 MAX_TOOL_ROUNDS = 5
 
 
@@ -36,6 +38,7 @@ class AgentResponseCache:
     def __init__(self, path: Path = Path("results/cache.jsonl")):
         self.path = Path(path)
         self._data: dict[str, dict] = {}
+        self._lock = threading.Lock()  # step2 并发评测时多线程共享同一个 cache
         if self.path.exists():
             for line in self.path.read_text(encoding="utf-8").splitlines():
                 if line.strip():
@@ -50,14 +53,16 @@ class AgentResponseCache:
         return hashlib.sha1(raw.encode("utf-8")).hexdigest()
 
     def get(self, key: str) -> dict | None:
-        return self._data.get(key)
+        with self._lock:
+            return self._data.get(key)
 
     def append(self, key: str, message: dict, usage: dict) -> None:
         item = {"key": key, "message": message, **usage}
-        self._data[key] = item
-        self.path.parent.mkdir(parents=True, exist_ok=True)
-        with self.path.open("a", encoding="utf-8") as f:
-            f.write(json.dumps(item, ensure_ascii=False) + "\n")
+        with self._lock:
+            self._data[key] = item
+            self.path.parent.mkdir(parents=True, exist_ok=True)
+            with self.path.open("a", encoding="utf-8") as f:
+                f.write(json.dumps(item, ensure_ascii=False) + "\n")
 
 
 # ---------- 用例 ----------
@@ -225,7 +230,7 @@ def snapshot_fingerprint() -> tuple[str, dict]:
     """
     import hashlib
 
-    con = duckdb.connect(DB_PATH, read_only=True)
+    con = duckdb.connect(tools_fund.DB_PATH, read_only=True)
     try:
         rows = con.execute(
             "SELECT code, name, fund_type, scale_yi, max_drawdown_1y, return_1y "
@@ -241,8 +246,7 @@ def snapshot_fingerprint() -> tuple[str, dict]:
     return h.hexdigest()[:12], meta
 
 
-def ground_truth_codes(expected_args: dict) -> set[str]:
-    """用期望槽位跑标准 SQL，得到筛选结果的标准答案集合。"""
+def _filter_where(expected_args: dict) -> tuple[str, list]:
     conds, params = [], []
     if "fund_type" in expected_args:
         conds.append("fund_type = ?")
@@ -253,12 +257,28 @@ def ground_truth_codes(expected_args: dict) -> set[str]:
     if "min_scale_yi" in expected_args:
         conds.append("scale_yi >= ?")
         params.append(expected_args["min_scale_yi"])
-    where = "WHERE " + " AND ".join(conds) if conds else ""
-    limit = expected_args.get("limit", 10)
-    con = duckdb.connect(DB_PATH, read_only=True)
+    return ("WHERE " + " AND ".join(conds) if conds else ""), params
+
+
+def count_matching_funds(expected_args: dict) -> int:
+    """统计满足条件的总行数（不套 LIMIT），供体检判断标准答案是否被截断。"""
+    where, params = _filter_where(expected_args)
+    con = duckdb.connect(tools_fund.DB_PATH, read_only=True)
+    try:
+        return con.execute(
+            f"SELECT COUNT(*) FROM fund_wide {where}", params).fetchone()[0]
+    finally:
+        con.close()
+
+
+def ground_truth_codes(expected_args: dict) -> set[str]:
+    """用期望槽位跑标准 SQL，得到筛选结果的标准答案集合。"""
+    where, params = _filter_where(expected_args)
+    limit = max(1, min(int(expected_args.get("limit", 10)), 100))
+    con = duckdb.connect(tools_fund.DB_PATH, read_only=True)
     try:
         df = con.execute(
-            f"SELECT code FROM fund_wide {where} ORDER BY scale_yi DESC LIMIT ?",
+            f"SELECT code FROM fund_wide {where} ORDER BY scale_yi DESC, code ASC LIMIT ?",
             params + [limit]).fetchdf()
     finally:
         con.close()

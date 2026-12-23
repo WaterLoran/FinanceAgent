@@ -5,6 +5,7 @@
 运行：uv run python eval_step0.py
 """
 
+import argparse
 from datetime import datetime
 from pathlib import Path
 
@@ -27,8 +28,12 @@ CASES_FILE = "evals/step0_cases.jsonl"
 
 
 def main() -> None:
+    parser = argparse.ArgumentParser(description="Step 0 基础金融计算评测")
+    parser.add_argument("--no-cache", action="store_true", help="禁用响应缓存，强制重新请求模型")
+    args = parser.parse_args()
+
     cases = load_cases(CASES_FILE)
-    run_id = f"{datetime.now():%Y%m%d_%H%M%S}_{DEFAULT_MODEL}"
+    run_id = f"step0_{datetime.now():%Y%m%d_%H%M%S}_{DEFAULT_MODEL}"
     run_path = Path("results") / EVAL_NAME / f"{run_id}.jsonl"
 
     runner = Runner(
@@ -37,7 +42,7 @@ def main() -> None:
         run_id=run_id,
         concurrency=5,
         run_path=run_path,
-        cache=ResponseCache(),
+        cache=None if args.no_cache else ResponseCache(),
     )
     records = runner.run(cases, grader=ExactMatch(normalize=True))
 

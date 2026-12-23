@@ -1,6 +1,7 @@
 """tools_fund.py — 基金查询工具层（SOP 槽位填充）。
 
-所有查询只读 data/funds.duckdb 的 fund_wide 冻结快照，不联网。
+所有查询只读唯一冻结快照 data/funds.duckdb 的 fund_wide 宽表，不联网。
+本文件是全项目 DB_PATH 的唯一出处（tools_sql / sql_grader / evalkit.agent 共用）。
 这是 Step 1 的核心设计：大模型不自己写 SQL，只把自然语言条件翻译成
 函数参数（槽位），由这里固定的 SQL 模板执行——口径统一、模板固定、不会乱关联表。
 
@@ -85,7 +86,7 @@ def filter_funds_sop(
     where = "WHERE " + " AND ".join(conditions) if conditions else ""
     sql = (
         f"SELECT {_COLS} FROM fund_wide {where} "
-        f"ORDER BY scale_yi DESC LIMIT ?"
+        f"ORDER BY scale_yi DESC, code ASC LIMIT ?"
     )
     params.append(limit)
     return _query(sql, params)

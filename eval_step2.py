@@ -69,6 +69,7 @@ def parse_args() -> argparse.Namespace:
 
 def check_data_health(sql_cases: list[dict]) -> None:
     """逐题体检：gold SQL 能否通过门禁执行、结果是否有区分度（非空且不接近全表）。"""
+    fund_total = execute_rows("SELECT COUNT(*) FROM fund_wide")[0][0]
     problems = 0
     for case in sql_cases:
         try:
@@ -81,11 +82,13 @@ def check_data_health(sql_cases: list[dict]) -> None:
         if not rows:
             flag = "  ← 标准答案为空集，需人工确认"
             problems += 1
-        elif len(rows) >= 40:
-            flag = "  ← 结果接近全表，区分度可能不足"
+        elif len(rows) >= fund_total * 0.8:
+            flag = f"  ← 结果占全表（{fund_total} 行）80% 以上，区分度不足"
             problems += 1
         print(f"  {'✓' if not flag else '?' } {case['id']}: 标准答案 {len(rows)} 行{flag}")
     print(f"\n{len(sql_cases)} 题体检完，{problems} 题需要关注")
+
+
 
 
 def main() -> None:

@@ -1,8 +1,9 @@
 """build_data.py — 拉取公募基金数据，构建本地 DuckDB 宽表 fund_wide。
 
-用法：uv run python build_data.py
+用法：
+  uv run python build_data.py    # 默认 6 类 × 50 取样 -> data/funds.duckdb（约 277-300 只）
 
-产物：data/funds.duckdb，表 fund_wide，字段：
+产物：唯一基金快照 data/funds.duckdb，表 fund_wide，字段：
   code               基金代码（字符串，如 '000001'）
   name               基金名称
   fund_type          基金类型（如 '债券型' / '混合型' / '股票型'）
@@ -14,8 +15,11 @@
 累计净值含分红再投资，比单位净值更适合算收益率与回撤。
 
 这张表是冻结的数据快照：评测只查这张表，不在测试过程中重新联网拉数据。
+重建会改变考卷分布，需重跑 eval_step1.py --check-data 与 eval_step2.py --check-data，
+并用 eval_step1.py --update-baseline 重建基线指纹。
 """
 
+import argparse
 import time
 from datetime import datetime
 from pathlib import Path
@@ -25,22 +29,32 @@ import duckdb
 import pandas as pd
 
 DATA_DIR = Path("data")
-DB_PATH = DATA_DIR / "funds.duckdb"
 
-# 每个类型取前 SAMPLE_SPAN 名里均匀分布的 10 只，
+# 每个类型取前 SAMPLE_SPAN 名里均匀分布的 funds_per_type 只，
 # 避免取到的全是同类里收益最高的（回撤数值会挤在一起，没法做筛选测试）。
 FUND_TYPES = ["股票型", "混合型", "债券型", "指数型", "QDII", "FOF"]
-FUNDS_PER_TYPE = 8  # 6 类 × 8 = 48 只，总量控制在 50 以内
-SAMPLE_SPAN = 500
 REQUEST_SLEEP = 0.5  # 秒，避免打爆接口
 
 
-def pick_funds(fund_type: str) -> list[tuple[str, str]]:
-    """从某类型的排行列表里均匀挑出 FUNDS_PER_TYPE 只 (代码, 名称)。"""
+def parse_args() -> argparse.Namespace:
+    p = argparse.ArgumentParser(description="构建 fund_wide 冻结快照")
+    p.add_argument("--per-type", type=int, default=50,
+                   help="每个基金类型均匀取样几只，默认 50（6 类 × 50 约 277-300 只）")
+    p.add_argument("--sample-span", type=int, default=500,
+                   help="均匀取样的头部排名跨度，默认 500")
+    p.add_argument("--output", default=str(DATA_DIR / "funds.duckdb"),
+                   help="输出 DuckDB 文件路径，默认 data/funds.duckdb（冻结考卷，慎覆盖）")
+    p.add_argument("--sleep", type=float, default=REQUEST_SLEEP,
+                   help="相邻基金请求间隔秒数，默认 0.5")
+    return p.parse_args()
+
+
+def pick_funds(fund_type: str, per_type: int, sample_span: int) -> list[tuple[str, str]]:
+    """从某类型的排行列表里均匀挑出 per_type 只 (代码, 名称)。"""
     df = ak.fund_open_fund_rank_em(symbol=fund_type)
-    head = df.head(SAMPLE_SPAN)
-    step = max(len(head) // FUNDS_PER_TYPE, 1)
-    picked = head.iloc[::step].head(FUNDS_PER_TYPE)
+    head = df.head(sample_span)
+    step = max(len(head) // per_type, 1)
+    picked = head.iloc[::step].head(per_type)
     return list(zip(picked["基金代码"], picked["基金简称"]))
 
 
@@ -80,11 +94,13 @@ def fetch_scale_yi(code: str) -> float:
 
 
 def main() -> None:
-    DATA_DIR.mkdir(exist_ok=True)
+    args = parse_args()
+    db_path = Path(args.output)
+    db_path.parent.mkdir(parents=True, exist_ok=True)
     rows = []
     nav_dates = []
     for fund_type in FUND_TYPES:
-        funds = pick_funds(fund_type)
+        funds = pick_funds(fund_type, args.per_type, args.sample_span)
         print(f"[{fund_type}] 取样 {len(funds)} 只")
         for code, name in funds:
             try:
@@ -104,10 +120,10 @@ def main() -> None:
                 "return_1y": round(return_1y, 4),
             })
             print(f"  {code} {name} 规模{scale_yi:.1f}亿 回撤{max_drawdown:.2%} 收益{return_1y:.2%}")
-            time.sleep(REQUEST_SLEEP)
+            time.sleep(args.sleep)
 
     df = pd.DataFrame(rows)
-    con = duckdb.connect(DB_PATH)
+    con = duckdb.connect(db_path)
     con.execute("CREATE OR REPLACE TABLE fund_wide AS SELECT * FROM df")
 
     # 记录快照元信息，方便事后确认数据口径（尤其 fund_wide 本身不带日期字段）
@@ -126,7 +142,7 @@ def main() -> None:
         "akshare: fund_open_fund_rank_em / fund_open_fund_info_em / fund_individual_basic_info_xq",
     ])
     con.close()
-    print(f"\n共 {len(df)} 只基金 -> {DB_PATH} 表 fund_wide（净值截至 {nav_end}）")
+    print(f"\n共 {len(df)} 只基金 -> {db_path} 表 fund_wide（净值截至 {nav_end}）")
 
 
 if __name__ == "__main__":

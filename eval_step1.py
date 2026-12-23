@@ -8,6 +8,7 @@
       --base-url http://localhost:11434/v1                   # 本地 Ollama（api_key 自动用占位值）
   uv run python eval_step1.py --run-id <同前>                # 断点续跑：已完成题自动跳过
   uv run python eval_step1.py --no-cache                     # 禁用响应缓存（默认开）
+  uv run python eval_step1.py --check-data                   # 体检基金快照 data/funds.duckdb
 
 模型响应逐轮落盘缓存（results/cache.jsonl），重跑同一评测完整复现（temperature=1 下也一致）。
 """
@@ -56,16 +57,17 @@ def parse_args() -> argparse.Namespace:
 BASELINE_FILE = Path("evals/step1_snapshot.json")
 
 
-def check_baseline() -> str:
+def check_baseline(baseline_file: Path = BASELINE_FILE) -> str:
     """对比当前快照指纹与基线：不一致说明考卷被换，历史分数不可直接比。返回当前指纹。"""
     from evalkit.agent import snapshot_fingerprint
     fp, meta = snapshot_fingerprint()
-    if not BASELINE_FILE.exists():
-        BASELINE_FILE.write_text(json.dumps(
+    if not baseline_file.exists():
+        baseline_file.parent.mkdir(parents=True, exist_ok=True)
+        baseline_file.write_text(json.dumps(
             {"fingerprint": fp, **meta}, ensure_ascii=False, indent=2), encoding="utf-8")
         print(f"首次运行，已建立快照基线指纹 {fp}（{meta.get('nav_end_date')}，{meta.get('fund_count')} 只）")
         return fp
-    recorded = json.loads(BASELINE_FILE.read_text(encoding="utf-8"))
+    recorded = json.loads(baseline_file.read_text(encoding="utf-8"))
     if recorded["fingerprint"] != fp:
         print(f"⚠️  数据快照已变化（考卷被换了）：基线 {recorded['fingerprint']} "
               f"({recorded.get('nav_end_date')}) → 当前 {fp} ({meta.get('nav_end_date')})")
@@ -76,8 +78,8 @@ def check_baseline() -> str:
 
 
 def check_data_health(cases) -> None:
-    """逐题体检：精确查询的代码还在不在、筛选题在当前数据下有没有区分度。"""
-    from evalkit.agent import ground_truth_codes
+    """逐题体检：精确查询的代码还在不在、筛选题在当前数据下有没有截断或退化。"""
+    from evalkit.agent import count_matching_funds, ground_truth_codes
     from tools_fund import get_fund_by_code
     problems = 0
     for case in cases:
@@ -87,15 +89,19 @@ def check_data_health(cases) -> None:
                 print(f"  ✗ {case.id}: 代码 {code} 已不在快照里，精确查询题失效")
                 problems += 1
         elif case.grader == "filter":
-            n = len(ground_truth_codes(case.expected_args or {}))
+            expected = case.expected_args or {}
+            n = len(ground_truth_codes(expected))
+            total = count_matching_funds(expected)
+            limit = min(max(int(expected.get("limit", 10)), 1), 100)
             flag = ""
-            if n == 0:
-                flag = "  ← 标准答案为空集（f05 为刻意设计；其余需人工确认是否退化）"
+            if n == 0 and case.id != "s1_f05":
+                flag = "  ← 标准答案为空集（仅 s1_f05 允许刻意空集边界）"
                 problems += 1
-            elif n >= 40:
-                flag = "  ← 结果接近全表，区分度可能不足"
+            elif total > limit:
+                flag = f"  ← 满足条件共 {total} 只，超过工具 LIMIT={limit}，标准答案被截断"
                 problems += 1
-            print(f"  {'✓' if not flag else '?'} {case.id}: 标准答案 {n} 只{flag}")
+            suffix = "（刻意空集边界）" if case.id == "s1_f05" and n == 0 else ""
+            print(f"  {'✓' if not flag else '?'} {case.id}: 标准答案 {n} 只{suffix}{flag}")
     print(f"\n{len(cases)} 题体检完，{problems} 题需要关注")
 
 
@@ -120,7 +126,7 @@ def main() -> None:
     is_ollama = "localhost" in args.base_url or "127.0.0.1" in args.base_url
     api_key = "ollama" if is_ollama else os.environ["KIMI_API_KEY"]
     safe_model = args.model.replace(":", "_")  # 文件名里不用冒号
-    run_id = args.run_id or f"{datetime.now():%Y%m%d_%H%M%S}_{safe_model}"
+    run_id = args.run_id or f"step1_{datetime.now():%Y%m%d_%H%M%S}_{safe_model}"
     run_path = Path("results") / EVAL_NAME / f"{run_id}.jsonl"
     run_path.parent.mkdir(parents=True, exist_ok=True)
 

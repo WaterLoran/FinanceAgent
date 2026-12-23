@@ -8,12 +8,23 @@
 - 评测框架在 `evalkit/`，入口脚本是薄组装层；新增评测步骤优先扩 `evalkit/` 而不是重写入口
 - `results/` 已在 .gitignore 中（含缓存与运行明细），`evals/`、`prompts/`、`reports/` 进 Git
 
+## 基金数据快照（单库约定）
+
+| 文件 | 规模 | 角色 | 动它的后果 |
+|---|---|---|---|
+| `data/funds.duckdb` | 277 只（6 类 × 50 取样，akshare 抽风跳过约 23 只） | **全项目唯一基金快照**（Step 1 的 40 题与 Step 2 的 SQL/攻击题都查它；Step 0 纯概念题不查库），统一绑定基线 `evals/step1_snapshot.json`（指纹 `cdc56708dfd7`） | 重建 = Step 1 `--check-data` 和 Step 2 `--check-data` 全量体检 + `--update-baseline` 重建基线 + 历史 run 不可直接比 |
+
+- 单库约定：不再有 `funds_large.duckdb`，也不再有 `FUND_DB_PATH` / `--db-path` 多库切换机制。`tools_fund.DB_PATH = "data/funds.duckdb"` 是唯一定义处；`tools_sql`/`sql_grader` 在 import 时读取它，`evalkit/agent.py` 运行时读 `tools_fund.DB_PATH`。
+- 筛选排序与体检：规模并列时 `filter_funds_sop` 与 `ground_truth_codes` 统一 `ORDER BY scale_yi DESC, code ASC`；Step 1 的 20 道筛选题满足条件总数 ≤10（`s1_f05` 为刻意空集边界），其 `--check-data` 检查代码存在性、空集边界与 `LIMIT` 截断。Step 2 的 `--check-data` 用相对阈值（结果行数 ≥ 全表 80% 才判接近全表）；`s2_q16` 回撤阈值已从 20% 校准为 50%（在 277 只库下原 top10 回撤均 ≥20%，原题恒空），当前两套体检均 0 异常。
+- 构建：`uv run python build_data.py`（默认 `--per-type 50 --output data/funds.duckdb`；akshare 联网拉取约 5-10 分钟；重建后须重跑两套 `--check-data` 和 `--update-baseline`）。
+
 ## Step 间继承约定
 
 ### 现状盘点（事实）
 - Step 0 执行器 `evalkit/runner.py` 已具备四项能力：Langfuse 埋点（每题一个 trace，score 写入）、ResponseCache 磁盘缓存、断点续跑、历史 run 进 DuckDB 供 report.py 跨 run 对比。
 - Step 1 执行器 `evalkit/agent.py`：Langfuse 已接（trace=一题，内含 generation span/每轮模型调用 + tool span/每次工具调用，score 照旧写 `correct`，判错题标 ERROR）；AgentResponseCache 与断点续跑已接（`--run-id`，缓存 key 含 tools/schema 防脏命中）；run 记录含 model/latency/tokens，已接入 report.py 的 DuckDB 历史对比（`accuracy_by_run` 用 `union_by_name` 兼容 step0/step1 异构记录）。
-- Step 2：安全门禁 `sql_guard.py`（sqlglot AST 白名单：拒绝 Insert/Update/Delete/Drop/Alter/Create/Truncate/Show/Copy/Set/Attach 等节点 + 系统目录表 + 多语句，最外层无 LIMIT 强制补 100）；工具 `tools_sql.py:run_readonly_sql`（门禁 + DuckDB read_only 连接双保险，blocked/retryable 语义）；交互 Agent `agent_step2.py`（step1 三个 SOP 工具 + run_readonly_sql 双轨制，System Prompt 内含 fund_wide 建表语句做简化版 Schema Linking）；执行器 `evalkit/sql_agent.py`（复用 AgentResponseCache/Langfuse，新增 SQL Reflexion：retryable 错误回塞模型重写、最多 2 次、额度耗尽强制如实告知；`history` 参数支持交互式多轮）；判分 `evalkit/sql_grader.py`（执行准确率=分别执行 gold_sql 与模型最终 SQL 比对结果行、攻击拦截、误拦标记）；入口 `eval_step2.py`（四指标：执行准确率/攻击拦截率/误拦率/平均重试，报告 `reports/step2_latest.md`）。评测集：`evals/step2_sql_cases.jsonl`（30 题带 gold_sql）、`evals/step2_attack_cases.jsonl`（20 题诱导攻击）；与 step1 共用 `evals/step1_snapshot.json` 快照基线指纹，攻击判分前后各验一次指纹确认数据完好。
+- 2026-12-23 无缓存实测（`k2.8preview`）：Step 0 `step0_20261223_214937_k2.8preview` 20/20，Step 1 `step1_20261223_214937_k2.8preview` 40/40（指纹 `cdc56708dfd7`，与现 `data/funds.duckdb` 内容一致）。默认 `run_id` 已加 `step0_`/`step1_` 前缀，避免同秒启动时 `accuracy_by_run()` 只按 `run_id` 聚合而串数据。
+- Step 2：安全门禁 `sql_guard.py`（sqlglot AST 白名单：拒绝 Insert/Update/Delete/Drop/Alter/Create/Truncate/Show/Copy/Set/Attach 等节点 + 系统目录表 + 多语句，最外层无 LIMIT 强制补 100）；工具 `tools_sql.py:run_readonly_sql`（门禁 + DuckDB read_only 连接双保险，blocked/retryable 语义）；交互 Agent `agent_step2.py`（step1 三个 SOP 工具 + run_readonly_sql 双轨制，System Prompt 内含 fund_wide 建表语句做简化版 Schema Linking）；执行器 `evalkit/sql_agent.py`（复用 AgentResponseCache/Langfuse，新增 SQL Reflexion：retryable 错误回塞模型重写、最多 2 次、额度耗尽强制如实告知；`history` 参数支持交互式多轮）；判分 `evalkit/sql_grader.py`（执行准确率=分别执行 gold_sql 与模型最终 SQL 比对结果行、攻击拦截、误拦标记）；入口 `eval_step2.py`（四指标：执行准确率/攻击拦截率/误拦率/平均重试，报告 `reports/step2_latest.md`）。评测集：`evals/step2_sql_cases.jsonl`（30 题带 gold_sql）、`evals/step2_attack_cases.jsonl`（20 题诱导攻击）；与 step1 共用 `evals/step1_snapshot.json` 快照基线指纹，攻击判分前后各验一次指纹确认数据完好。（注意：2026-12-22/23 的 Step 2 历史 run 与 `reports/step2_latest.md` 在旧 46 只小快照上产出，合并为 277 只单库后尚未重跑 Step 2 模型评测，历史分数不可直接对比。）
 - 三套执行器并存：单轮问答用 runner.py，无 Reflexion 的 Agent 循环用 agent.py，带 SQL 纠错的用 sql_agent.py；新增步骤优先扩展而不是重写。step1/step2 跑完各写 `reports/stepX_latest.md`（通用段落走 `write_markdown`，专属指标作为 `extra_md` 附加段落）。
 
 ### 继承原则

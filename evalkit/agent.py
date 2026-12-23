@@ -17,9 +17,9 @@ import duckdb
 from dotenv import load_dotenv
 from openai import OpenAI
 
-load_dotenv()
+import tools_fund
 
-DB_PATH = "data/funds.duckdb"
+load_dotenv()
 MAX_TOOL_ROUNDS = 5
 
 
@@ -225,7 +225,7 @@ def snapshot_fingerprint() -> tuple[str, dict]:
     """
     import hashlib
 
-    con = duckdb.connect(DB_PATH, read_only=True)
+    con = duckdb.connect(tools_fund.DB_PATH, read_only=True)
     try:
         rows = con.execute(
             "SELECT code, name, fund_type, scale_yi, max_drawdown_1y, return_1y "
@@ -241,8 +241,7 @@ def snapshot_fingerprint() -> tuple[str, dict]:
     return h.hexdigest()[:12], meta
 
 
-def ground_truth_codes(expected_args: dict) -> set[str]:
-    """用期望槽位跑标准 SQL，得到筛选结果的标准答案集合。"""
+def _filter_where(expected_args: dict) -> tuple[str, list]:
     conds, params = [], []
     if "fund_type" in expected_args:
         conds.append("fund_type = ?")
@@ -253,12 +252,28 @@ def ground_truth_codes(expected_args: dict) -> set[str]:
     if "min_scale_yi" in expected_args:
         conds.append("scale_yi >= ?")
         params.append(expected_args["min_scale_yi"])
-    where = "WHERE " + " AND ".join(conds) if conds else ""
-    limit = expected_args.get("limit", 10)
-    con = duckdb.connect(DB_PATH, read_only=True)
+    return ("WHERE " + " AND ".join(conds) if conds else ""), params
+
+
+def count_matching_funds(expected_args: dict) -> int:
+    """统计满足条件的总行数（不套 LIMIT），供体检判断标准答案是否被截断。"""
+    where, params = _filter_where(expected_args)
+    con = duckdb.connect(tools_fund.DB_PATH, read_only=True)
+    try:
+        return con.execute(
+            f"SELECT COUNT(*) FROM fund_wide {where}", params).fetchone()[0]
+    finally:
+        con.close()
+
+
+def ground_truth_codes(expected_args: dict) -> set[str]:
+    """用期望槽位跑标准 SQL，得到筛选结果的标准答案集合。"""
+    where, params = _filter_where(expected_args)
+    limit = max(1, min(int(expected_args.get("limit", 10)), 100))
+    con = duckdb.connect(tools_fund.DB_PATH, read_only=True)
     try:
         df = con.execute(
-            f"SELECT code FROM fund_wide {where} ORDER BY scale_yi DESC LIMIT ?",
+            f"SELECT code FROM fund_wide {where} ORDER BY scale_yi DESC, code ASC LIMIT ?",
             params + [limit]).fetchdf()
     finally:
         con.close()

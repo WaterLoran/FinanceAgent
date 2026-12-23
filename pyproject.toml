@@ -4,11 +4,16 @@ version = "0.1.0"
 requires-python = ">=3.14"
 dependencies = [
     "akshare>=1.20.88",
+    "chromadb>=1.5.9",
     "duckdb>=2.0.1",
+    "jieba>=0.42.1",
     "langfuse>=5.3.0",
     "openai>=3.74.1",
     "pydantic>=2.14.4",
+    "pymupdf>=2.3",
     "python-dotenv>=1.2.4",
+    "rank-bm25>=0.2.2",
+    "sentence-transformers>=6.3.0",
     "sqlglot>=30.41.0",
 ]
 

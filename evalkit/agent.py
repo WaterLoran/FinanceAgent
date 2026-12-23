@@ -9,6 +9,7 @@
 import hashlib
 import json
 import os
+import threading
 import time
 from dataclasses import asdict, dataclass, field
 from pathlib import Path
@@ -20,6 +21,7 @@ from openai import OpenAI
 import tools_fund
 
 load_dotenv()
+
 MAX_TOOL_ROUNDS = 5
 
 
@@ -36,6 +38,7 @@ class AgentResponseCache:
     def __init__(self, path: Path = Path("results/cache.jsonl")):
         self.path = Path(path)
         self._data: dict[str, dict] = {}
+        self._lock = threading.Lock()  # step2 并发评测时多线程共享同一个 cache
         if self.path.exists():
             for line in self.path.read_text(encoding="utf-8").splitlines():
                 if line.strip():
@@ -50,14 +53,16 @@ class AgentResponseCache:
         return hashlib.sha1(raw.encode("utf-8")).hexdigest()
 
     def get(self, key: str) -> dict | None:
-        return self._data.get(key)
+        with self._lock:
+            return self._data.get(key)
 
     def append(self, key: str, message: dict, usage: dict) -> None:
         item = {"key": key, "message": message, **usage}
-        self._data[key] = item
-        self.path.parent.mkdir(parents=True, exist_ok=True)
-        with self.path.open("a", encoding="utf-8") as f:
-            f.write(json.dumps(item, ensure_ascii=False) + "\n")
+        with self._lock:
+            self._data[key] = item
+            self.path.parent.mkdir(parents=True, exist_ok=True)
+            with self.path.open("a", encoding="utf-8") as f:
+                f.write(json.dumps(item, ensure_ascii=False) + "\n")
 
 
 # ---------- 用例 ----------

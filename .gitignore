@@ -5,3 +5,8 @@ results/
 .idea/
 __pycache__/
 drivers/
+node_modules/
+.deepeval/
+.promptfoo/
+.pytest_cache/
+.DS_Store

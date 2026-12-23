@@ -1,0 +1,6 @@
+{
+  "devDependencies": {
+    "node": "22.22.2",
+    "promptfoo": "0.128.0"
+  }
+}
